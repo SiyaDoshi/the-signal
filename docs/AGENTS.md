@@ -11,9 +11,9 @@
 Files are under backend/signal_news/agents. Every agent uses the replaceable LLM adapter (llm.py) and Pydantic output validation (models.py). News collection is code, not an agent. The curation agent does not claim a global objective importance score: impact, novelty, relevance, source quality and variety are editorial criteria.
 
 ## How they collaborate
-The edition-level Curation Agent chooses unique event clusters before costly per-story work. LangGraph runs Research -> Verification -> Writer -> Editor. Verification marks unsupported facts. Valid source-ID checks are deterministic; invalid references or no evidence lead to rejection. Editor can send feedback back to Research, with at most two attempts total. Unapproved stories are skipped. Historical RAG results are background only; never cite them as proof of current claims.
+The edition-level Curation Agent chooses unique event clusters, prioritizing major industry news over niche preprints, before costly per-story work. LangGraph runs Research -> Verification -> Writer -> Editor. Verification marks unsupported facts. Valid source-ID checks are deterministic; invalid references or no evidence lead to rejection. Editor can send feedback back to Research, with at most two attempts total. Unapproved stories are skipped. Historical RAG results are background only; never cite them as proof of current claims.
 
-The weekly job independently chooses up to seven existing published story IDs; it does not rerun or duplicate the text. Trend synthesis and broader cross-source trend evaluation remain a follow-up.
+The weekly job independently chooses up to five existing published story IDs; it does not rerun or duplicate the text. Trend synthesis and broader cross-source trend evaluation remain a follow-up.
 
 ## Evaluation
-Run backend unit tests with a fake LLM. A production evaluation compares single-pass and multi-agent workflows on claim support, source attribution, rejected claims, repetition, model calls, latency and tokens. Mock tests do not establish real-world news accuracy.
+Run backend unit tests with a fake LLM. The bounded [evaluation harness](EVALUATION.md) compares single-pass and multi-agent story workflows on expected publish/hold behavior, simple content constraints, citation IDs, model calls and latency with three synthetic cases. Mock tests do not establish real-world news accuracy; a larger manually assessed benchmark is future work.

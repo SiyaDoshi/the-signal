@@ -10,14 +10,16 @@
 - [x] Opt-in confirmation and separate gated delivery implementation
 - [x] CI and scheduled workflow configuration
 - [x] Apply database migration in user's new project (user confirmed SQL succeeded)
-- [ ] Confirm feed terms and live data coverage; evaluate model quotas
+- [x] Probe expanded source coverage and observe free-tier quotas
+- [ ] Complete source licensing review before commercial use or expansion
 - [x] Successful real provider and database end-to-end run (two real stories published)
 - [x] Deploy Render backend (free service; deployment logs confirmed)
 - [x] Deploy Vercel frontend and test production reading routes
-- [x] Verify full five-story daily and weekly selection (live daily published, weekly selection dry-run)
+- [x] Verify full five-story daily and weekly selection (both published and visible)
 - [x] Publish initial weekly issue, test expanded sources and Resend simulation (5 weekly stories; 62 sources probed; 17 tests passed)
 - [x] Enable automatic daily and weekly website publication by default (first scheduled run still needs observation)
 - [x] Render read-only newsletter preview using the delivery template
 - [ ] Verify a sender domain and configure public opt-in; enable real delivery only after privacy/abuse review
-- [ ] Single-agent vs multi-agent evaluation, stronger event clustering, trend synthesis, metrics
+- [x] Run initial synthetic single-agent vs multi-agent evaluation (see EVALUATION.md)
+- [ ] Larger human-reviewed quality benchmark, stronger event clustering, trend synthesis and long-run metrics (post-V1 improvements)
 - [ ] Review privacy, abuse protection, performance and accessible responsive reading UI in production

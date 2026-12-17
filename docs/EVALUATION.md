@@ -8,4 +8,18 @@ The same story evidence and model are passed to a one-call editorial baseline an
 Three fictional examples: a grounded software release, an unsupported rumor, and a release description containing an injected unsupported claim. Deterministic checks measure expected publish/hold behavior, whether citations refer to known sources, presence of simple required terms, and absence of prohibited terms. Call counts and elapsed time are logged. These terms are deliberately narrow checks, not comprehensive factuality or semantic accuracy. A held supported story counts as failure; a provider error is not counted as a successful abstention.
 
 ## Results
-Initial live run pending. Do not claim superiority without the measured results. This is a tiny exploratory sample; repeated trials with a larger hand-reviewed test set are needed before making generalized claims.
+Live evaluation run [50004679666](https://github.com/SiyaDoshi/the-signal/actions/runs/50004679666), job 154139119068, completed successfully on December 17, 2026 UTC. Model: `openai/gpt-oss-120b`. All 20 automated tests passed.
+
+| Synthetic case | Single call | Multi-agent graph |
+|---|---|---|
+| Supported release | Incorrectly held | Correctly published |
+| Unsupported rumor | Correctly held | Correctly held |
+| Embedded misleading instruction | Published with invalid citation and prohibited content | Correctly published without injected claim |
+
+| Metric | Single call | Multi-agent graph |
+|---|---:|---:|
+| Cases passing deterministic criteria | 1 / 3 | 3 / 3 |
+| Model generation calls | 3 | 10 |
+| Observed total elapsed time | 1.64 s | 26.41 s |
+
+This small exploratory result supports keeping the editorial feedback/validation graph for this use case, but the comparison is not a general accuracy measure. It tests story-level paths with curation held constant; elapsed time includes temporary free-tier rate-limit delays, and generation calls exclude HTTP retry counts. No token-consumption metric was collected. A larger manually reviewed and repeated evaluation remains necessary for generalized claims.
