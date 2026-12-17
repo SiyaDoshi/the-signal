@@ -10,12 +10,13 @@ from .models import Source
 
 # Conservative starter list: verify feed access/terms and enable explicitly for publication.
 FEEDS = [
-    ("Google AI", "https://blog.google/innovation-and-ai/feed/", "AI"),
+    ("Google", "https://blog.google/feed/", "Big Tech"),
     ("GitHub Blog", "https://github.blog/feed/", "Engineering"),
-    ("Hacker News", "https://news.ycombinator.com/rss", "Engineering"),
+    ("Microsoft Developer Blogs", "https://devblogs.microsoft.com/feed/", "Engineering"),
+    ("OpenAI", "https://openai.com/news/rss.xml", "AI"),
     ("Mozilla Blog", "https://blog.mozilla.org/en/feed/", "Big Tech"),
     ("arXiv CS AI", "https://rss.arxiv.org/rss/cs.AI", "Research"),
-    ("CISA", "https://www.cisa.gov/cybersecurity-advisories/all.xml", "Security"),
+
 ]
 TRACKING = {"fbclid", "gclid", "ref", "source"}
 

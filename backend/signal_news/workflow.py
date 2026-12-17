@@ -26,7 +26,9 @@ def build_graph(llm):
         return {"findings":research.research(llm,s["sources"],s["history"],s["feedback"]),"attempts":s["attempts"]+1}
     def verify_node(s):
         r=verification.verify(llm,s["sources"],s["findings"],s["feedback"])
-        return {"facts":valid_facts(r.facts,s["sources"])}
+        facts=valid_facts(r.facts,s["sources"])
+        print(f"Verification: {len(facts)} eligible facts",flush=True)
+        return {"facts":facts}
     def writer_node(s):
         if not s["facts"]: return {"draft":None}
         return {"draft":writer.write(llm,s["facts"],s["choice"],s["feedback"])}
@@ -37,6 +39,7 @@ def build_graph(llm):
         if not draft.citations or not set(draft.citations)<=allowed:
             return {"approved":False,"feedback":["Invalid or missing source IDs"]}
         checked=editor.edit(llm,draft,s["facts"],s["feedback"])
+        print(f"Editorial review: approved={checked.approved}; correction requests={len(checked.feedback)}",flush=True)
         return {"approved":checked.approved,"feedback":checked.feedback}
     def route(s):
         return "done" if s["approved"] or s["attempts"]>=2 or not s.get("facts") else "revise"

@@ -26,12 +26,14 @@ def daily(s,store,llm):
     seen=store.seen()
     sources=[a for a in sources if a.id not in seen]
     clusters=group(sources)
+    print(f"Collected {len(sources)} new sources in {len(clusters)} clusters",flush=True)
     if not clusters: print("No new sources."); return
-    picks=curate(llm,clusters,s.max_stories)
+    picks=curate(llm,clusters,min(8,s.max_stories*2))
     by_id={c.id:c for c in clusters}
     graph=build_graph(llm)
     approved=[]
     for choice in picks:
+        if len(approved)>=s.max_stories:break
         cluster=by_id[choice.cluster_id]
         try:
             q=" ".join(a.title for a in cluster.sources[:3])
