@@ -29,6 +29,13 @@ class Store:
     def recent(self,days=30,limit=100):
         cutoff=(datetime.now(timezone.utc)-timedelta(days=days)).isoformat()
         return self.select("stories",select=PUBLIC_STORY_FIELDS,published_at="gte."+cutoff,order="published_at.desc",limit=limit,demo="eq.false")
+    def published_daily_stories(self, days=7):
+        # Calendar window inclusive of today's UTC edition; orphaned but approved
+        # rows from interrupted builds must not silently become weekly news.
+        start=(datetime.now(timezone.utc).date()-timedelta(days=days-1)).isoformat()
+        editions=self.select("editions",select="story_ids",kind="eq.daily",demo="eq.false",date="gte."+start,order="date.desc",limit=days)
+        ids=list(dict.fromkeys(id for edition in editions for id in edition["story_ids"]))
+        return self.stories(ids)
     def context(self,query,vector=None):
         if vector:
             try:

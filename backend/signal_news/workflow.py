@@ -31,13 +31,16 @@ def build_graph(llm):
         return {"facts":facts}
     def writer_node(s):
         if not s["facts"]: return {"draft":None}
-        return {"draft":writer.write(llm,s["facts"],s["choice"],s["feedback"])}
+        return {"draft":writer.write(llm,s["facts"],s["choice"],s["feedback"],s["sources"])}
     def editor_node(s):
         draft=s.get("draft")
         if draft is None: return {"approved":False,"feedback":["No verified evidence"]}
         allowed={i for f in s["facts"] for i in f.source_ids}
         if not draft.citations or not set(draft.citations)<=allowed:
             return {"approved":False,"feedback":["Invalid or missing source IDs"]}
+        problems=editor.presentation_feedback(draft,s["sources"])
+        if problems:
+            return {"approved":False,"feedback":problems}
         checked=editor.edit(llm,draft,s["facts"],s["feedback"])
         print(f"Editorial review: approved={checked.approved}; correction requests={len(checked.feedback)}",flush=True)
         return {"approved":checked.approved,"feedback":checked.feedback}

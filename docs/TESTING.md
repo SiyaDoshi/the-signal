@@ -27,3 +27,6 @@ Evaluation run 50004679666 completed with 20 tests passing. All synthetic cases 
 
 ### Newsletter design refinement
 Updated the shared mail renderer with editorial hierarchy, accessible text links, safe source URL filtering, date formatting and an explicit fictional-preview guard. Added regression coverage for both preview and delivery HTML; real inbox-client rendering remains a launch gate.
+
+### Editorial quality safeguards
+New regression tests verify research classification by source, weekly publisher balance, deduplication/invalid IDs, weekly membership from published daily editions, headline length and verbatim-paper-title correction through the graph. The manually runnable editorial preview workflow samples at most two live RSS candidates using the existing free model, with no database writes or email. It is a smoke test of readability and gates, not a general factual-accuracy evaluation.

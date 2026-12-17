@@ -89,6 +89,7 @@ def test_complete_existing_daily_preserves_stories(monkeypatch):
         saved=None
         def select(self,*args,**kwargs):return [{"story_ids":["existing-story"]}]
         def seen(self):return set()
+        def stories(self,ids):return [{"id":i,"category":"AI","sources":[]} for i in ids]
         def context(self,*args):return []
         def save_story(self,*args):pass
         def mark_seen(self,*args):pass
@@ -110,7 +111,7 @@ def test_weekly_preview_does_not_publish_and_validates_ids():
     from signal_news.pipeline import weekly
     class FakeStore:
         saved=False
-        def recent(self,*args):
+        def published_daily_stories(self,*args):
             return [{"id":"a","headline":"Headline","summary":"Summary","score":70,"category":"AI"}]
         def save_edition(self,*args):self.saved=True
     store=FakeStore()
@@ -220,3 +221,68 @@ def test_newsletter_delivery_uses_same_readable_layout_and_safe_links():
     assert "Newsletter preview" not in result and "On our radar" not in result
     with pytest.raises(ValueError):
         render_edition({**edition,"demo":True},[story],settings,"https://example.com/unsubscribe")
+
+
+def test_weekly_balances_research_and_publishers_without_unknown_ids():
+    from signal_news.agents.curation import weekly_selection
+    def story(id,publisher,category="AI",source_category="Engineering"):
+        return {"id":id,"category":category,"sources":[{"publisher":publisher,"category":source_category}]}
+    candidates=[story("r1","arXiv CS AI"),story("r2","arXiv CS AI"),
+                story("r3","arXiv CS AI"),story("a","Cloud A"),
+                story("b","Cloud A"),story("c","Cloud A"),
+                story("d","Company B"),story("e","Company C")]
+    order=["r1","r2","r3","unknown","a","a","b","c","d","e"]
+    choices=[Choice(cluster_id=i,title=i,category="AI",score=80,depth="standard",reason="Relevant") for i in order]
+    assert weekly_selection(candidates,choices)==["r1","a","b","d","e"]
+    assert weekly_selection(candidates[:3]+[candidates[3]],choices)==["r1","r2","a"]
+
+
+def test_published_daily_stories_excludes_orphaned_and_duplicate_rows():
+    from signal_news.store import Store
+    store=Store(SimpleNamespace(supabase_url="https://example.com",service_key="sb_secret_fake"))
+    calls=[]
+    def select(table,**kwargs):
+        calls.append((table,kwargs))
+        return [{"story_ids":["a","b"]},{"story_ids":["a","c"]}]
+    store.select=select
+    store.stories=lambda ids:ids
+    assert store.published_daily_stories()==["a","b","c"]
+    assert calls[0][0]=="editions"
+    assert calls[0][1]["kind"]=="eq.daily" and calls[0][1]["demo"]=="eq.false"
+    assert calls[0][1]["limit"]==7 and calls[0][1]["date"].startswith("gte.")
+
+
+def test_editor_rejects_unnecessarily_long_and_verbatim_research_headline():
+    from signal_news.agents.editor import presentation_feedback
+    paper=source("r","A New Algorithm for Improving Planning in Large Language Model Agents").model_copy(update={"category":"Research","publisher":"arXiv CS AI"})
+    draft=Draft(headline=paper.title,summary=" ".join(["word"]*76),significance="Potential context.",category="AI",citations=["r"])
+    result=presentation_feedback(draft,[paper])
+    assert len(result)==2
+    assert any("paper title" in f for f in result)
+    assert any("75 words" in f for f in result)
+    concise=draft.model_copy(update={"headline":"Research explores a simpler way for AI agents to plan","summary":"The paper proposes a new planning approach."})
+    assert presentation_feedback(concise,[paper])==[]
+
+
+def test_graph_routes_readability_feedback_before_model_editor():
+    paper=source("r","A New Algorithm for Improving Planning in Large Language Model Agents").model_copy(update={"category":"Research","publisher":"arXiv CS AI"})
+    fact=Fact(claim="The paper proposes a planning approach.",source_ids=["r"],status="reported")
+    class Fake:
+        writes=0
+        edits=0
+        def generate(self,task,data,schema):
+            if schema is Research:return Research(overview="Paper",facts=[fact])
+            if schema is Review:return Review(facts=[fact])
+            if schema is Draft:
+                self.writes+=1
+                if self.writes==2:assert "paper title" in data["feedback"][0]
+                return Draft(headline=paper.title if self.writes==1 else "Researchers propose a new way for AI agents to plan",summary="The paper proposes a planning approach.",significance="Could help agent developers explore planning methods.",category="Research",citations=["r"])
+            if schema is Editorial:
+                self.edits+=1
+                return Editorial(approved=True,feedback=[])
+    fake=Fake()
+    cluster=Cluster(id="paper",sources=[paper])
+    choice=Choice(cluster_id="paper",title=paper.title,category="Research",score=70,depth="standard",reason="Relevant paper")
+    story=process(build_graph(fake),cluster,choice,[])
+    assert story is not None and fake.writes==2 and fake.edits==1
+    assert story.headline.startswith("Researchers propose")

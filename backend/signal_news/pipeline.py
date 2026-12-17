@@ -6,7 +6,7 @@ from .store import Store
 from .llm import LLM, quota_exhausted
 from .ingest import collect, stable_id
 from .clustering import group
-from .agents.curation import curate, is_research_cluster
+from .agents.curation import curate, is_research_cluster, is_research_story, weekly_selection
 from .workflow import build_graph, process
 from .models import Edition, Curation
 from .demo import preview
@@ -35,7 +35,7 @@ def daily(s,store,llm,complete=False):
     picks=curate(llm,clusters,min(8,s.max_stories*2))
     by_id={c.id:c for c in clusters}
     graph=build_graph(llm)
-    research_count=0
+    research_count=sum(is_research_story(story) for story in store.stories(approved)) if approved else 0
     for choice in picks:
         if len(approved)>=s.max_stories:break
         cluster=by_id[choice.cluster_id]
@@ -70,13 +70,20 @@ def weekly(s,store,llm,preview_only=False):
     date=datetime.now(timezone.utc).date().isoformat()
     id="weekly-"+date
     if not preview_only and store.select("editions",id="eq."+id,limit=1):return
-    candidates=store.recent(7,100)
+    candidates=store.published_daily_stories(7)
     if not candidates:raise RuntimeError("No eligible stories for weekly selection")
-    chosen=llm.generate("Independently curate the most impactful stories of the week. Pick up to five IDs, based on significance and diversity across major industry developments, publishers and categories. Avoid over-weighting technical preprints. Do not invent IDs. Avoid repeating the same development.",{"stories":[{"id":r["id"],"headline":r["headline"],"summary":r["summary"],"score":r["score"],"category":r["category"]} for r in candidates]},Curation)
-    valid={r["id"] for r in candidates}
-    ids=list(dict.fromkeys(c.cluster_id for c in chosen.choices if c.cluster_id in valid))[:5]
+    chosen=llm.generate(
+        "Independently rank up to ten important published stories (five primary picks and up to five backups). "
+        "This is a broad industry briefing, not an academic-paper digest. Prioritize major technology releases, "
+        "industry/business and policy developments, security, infrastructure and useful engineering changes. "
+        "Research-only candidates should have a concrete practical implication. Prefer publisher and subject diversity. "
+        "Use only supplied IDs and avoid duplicate developments. Do not pad with minor stories.",
+        {"stories":[{"id":r["id"],"headline":r["headline"],"summary":r["summary"],"score":r["score"],
+                     "category":r["category"],"publishers":[s.get("publisher") for s in r.get("sources",[])],
+                     "research_only":is_research_story(r)} for r in candidates]},Curation)
+    ids=weekly_selection(candidates,chosen.choices)
     if not ids:raise RuntimeError("No approved weekly selections")
-    if not preview_only:store.save_edition(Edition(id=id,kind="weekly",date=date,title="The Weekly Edition",story_ids=ids,trend="Selected from the published stories available over the previous seven days."))
+    if not preview_only:store.save_edition(Edition(id=id,kind="weekly",date=date,title="The Weekly Edition",story_ids=ids,trend="Selected from daily editions published over the last seven calendar days."))
     print("Weekly selection:",len(ids))
 
 def main():
