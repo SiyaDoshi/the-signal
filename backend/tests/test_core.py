@@ -164,3 +164,31 @@ def test_configured_sender_stays_closed_until_explicit_enable(monkeypatch):
     monkeypatch.setattr(api,"s",Settings(demo=False,resend_key="fake",sender="test@example.com",public_site="https://example.com",subscription_secret="fake",subscriptions_enabled=False))
     assert not api.subscriptions_open()
     assert TestClient(api.app).post("/subscribe",json={"email":"test@example.com"}).status_code==503
+
+def test_newsletter_preview_is_read_only_and_labeled(monkeypatch):
+    from signal_news import api
+    from signal_news.config import Settings
+    monkeypatch.setattr(api,"s",Settings(demo=True))
+    response=TestClient(api.app).get("/newsletter/preview?kind=weekly")
+    assert response.status_code==200
+    assert "Newsletter preview" in response.text and "No email was sent" in response.text
+    assert "unsubscribe=" not in response.text
+    assert response.text.count("Read the story")==5
+
+def test_confirmation_and_unsubscribe_use_token_hash(monkeypatch):
+    from signal_news import api
+    from signal_news.config import Settings
+    calls=[]
+    class FakeStore:
+        def call(self,*args,**kwargs):calls.append((args,kwargs))
+    monkeypatch.setattr(api,"s",Settings(demo=False))
+    monkeypatch.setattr(api,"db",lambda:FakeStore())
+    token="a"*64
+    client=TestClient(api.app)
+    assert client.post("/confirm",json={"token":token}).status_code==200
+    assert client.post("/unsubscribe",json={"token":token}).status_code==200
+    assert calls[0][1]["params"]["token_hash"]=="eq."+token_hash(token)
+    assert calls[0][1]["params"]["unsubscribed_at"]=="is.null"
+    assert calls[0][1]["data"]=={"confirmed":True}
+    assert calls[1][1]["data"]["confirmed"] is False
+    assert calls[1][1]["data"]["unsubscribed_at"]

@@ -22,7 +22,7 @@ def main():
         raise RuntimeError("Edition has no stories")
     settings=replace(settings,sender=TEST_SENDER,public_site="https://the-signal-teal.vercel.app")
     # Inactive link: this is a provider simulator, not an opt-in subscriber.
-    body=render_edition(edition,stories,settings,settings.public_site+"/subscribe")
+    body=render_edition(edition,stories,settings,"",preview=True)
     ident=send(settings,TEST_RECIPIENT,"[TEST] The Signal — Newsletter preview",body)
     if not ident:raise RuntimeError("Resend did not return an email ID")
     print("Resend accepted simulated newsletter:",len(stories),"stories; no real recipients or subscriber writes")

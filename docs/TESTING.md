@@ -17,3 +17,6 @@ Live browser QA: production homepage displayed the two real daily stories, a sto
 
 ### Five-story integration
 Launch completion run 49994962647: 13 tests passed; 32 recent source candidates collected; 5 approved stories published, weekly preview selected 5. The model hit temporary 429 rate limits and held unsupported stories. A subsequent live browser check confirmed all five stories visible. The initial cold request was slow; a warm page displayed successfully. Source diversity, weekly publication and Resend simulation are the next gates.
+
+### Weekly and email simulator — launch integration
+Run 50003676713 / job 154135796330 succeeded: 17 tests passed; all nine RSS feeds fetched, 62 recent items (including 7 Apple, 20 AWS, 1 NVIDIA); the first weekly edition selected five approved stories; Resend accepted the five-story HTML newsletter to its documented virtual recipient. No real recipients or subscriber writes. Initial weekly coverage is limited to the launch stories already published, not a full seven days of collection. The actual scheduled generation and genuine inbox/consent flow remain unverified.

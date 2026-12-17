@@ -15,8 +15,9 @@
 - [x] Deploy Render backend (free service; deployment logs confirmed)
 - [x] Deploy Vercel frontend and test production reading routes
 - [x] Verify full five-story daily and weekly selection (live daily published, weekly selection dry-run)
-- [ ] Publish initial weekly issue, test expanded sources and Resend simulation
-- [ ] Activate schedule after launch QA
-- [ ] Confirm email sender/domain and consent; enable email only after tests
+- [x] Publish initial weekly issue, test expanded sources and Resend simulation (5 weekly stories; 62 sources probed; 17 tests passed)
+- [x] Enable automatic daily and weekly website publication by default (first scheduled run still needs observation)
+- [x] Render read-only newsletter preview using the delivery template
+- [ ] Verify a sender domain and configure public opt-in; enable real delivery only after privacy/abuse review
 - [ ] Single-agent vs multi-agent evaluation, stronger event clustering, trend synthesis, metrics
 - [ ] Review privacy, abuse protection, performance and accessible responsive reading UI in production

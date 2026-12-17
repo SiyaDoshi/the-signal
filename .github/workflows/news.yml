@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   generate:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_NEWS_PIPELINE == 'true'
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_NEWS_PIPELINE != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

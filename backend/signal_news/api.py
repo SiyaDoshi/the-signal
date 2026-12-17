@@ -3,13 +3,15 @@ import re
 import secrets
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from dataclasses import replace
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from .config import Settings
 from .models import CATEGORIES
 from .demo import preview
 from .store import Store
-from .mail import token_hash, confirmation, subscriber_token
+from .mail import token_hash, confirmation, subscriber_token, render_edition
 
 s=Settings()
 app=FastAPI(title="The Signal",version="0.1.0")
@@ -86,3 +88,15 @@ def get_edition(id:str):
     store=db();e=next(iter(store.select("editions",id="eq."+id,demo="eq.false",limit=1)),None)
     if not e:raise HTTPException(404)
     return {"edition":e,"stories":store.stories(e["story_ids"])}
+
+
+@app.get("/newsletter/preview",response_class=HTMLResponse)
+def newsletter_preview(kind:Literal["daily","weekly"]="weekly"):
+    # Public read-only illustration of the exact mail template; never calls Resend.
+    data=latest(kind)
+    edition=data["edition"]
+    if hasattr(edition,"model_dump"):edition=edition.model_dump(mode="json")
+    stories=[x.model_dump(mode="json") if hasattr(x,"model_dump") else x for x in data["stories"]]
+    preview_settings=replace(s,public_site=s.public_site or "https://the-signal-teal.vercel.app")
+    result=render_edition(edition,stories,preview_settings,"",preview=True)
+    return HTMLResponse('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Signal — Newsletter preview</title></head><body style="margin:0">'+result+'</body></html>')

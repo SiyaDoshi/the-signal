@@ -5,6 +5,12 @@ import httpx
 from pydantic import BaseModel
 from .config import Settings
 
+def quota_exhausted(error):
+    response=getattr(error,"response",None)
+    if response is None or response.status_code!=429:return False
+    try:return float(response.headers.get("retry-after","0"))>65
+    except ValueError:return False
+
 def post_with_retry(client, url, headers, body):
     """Retry temporary quota throttling briefly; no paid service tier or provider fallback."""
     for attempt in range(3):

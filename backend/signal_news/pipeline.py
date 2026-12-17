@@ -3,7 +3,7 @@ import argparse
 from datetime import datetime, timezone
 from .config import Settings
 from .store import Store
-from .llm import LLM
+from .llm import LLM, quota_exhausted
 from .ingest import collect, stable_id
 from .clustering import group
 from .agents.curation import curate, is_research_cluster
@@ -56,6 +56,8 @@ def daily(s,store,llm,complete=False):
             store.mark_seen([a.id for a in cluster.sources])
         except Exception as e:
             print("Story skipped:",type(e).__name__, getattr(getattr(e,"response",None),"status_code",""))
+            if quota_exhausted(e):
+                print("Free provider quota exhausted; stop this batch");break
     if len(approved)>initial_count:
         store.save_edition(Edition(id=id,kind="daily",date=date,title="The Daily Edition",story_ids=approved),replace=bool(existing))
         print("Published",len(approved),"stories")
