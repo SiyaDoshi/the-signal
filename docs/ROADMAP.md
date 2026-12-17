@@ -18,7 +18,9 @@
 - [x] Verify full five-story daily and weekly selection (both published and visible)
 - [x] Publish initial weekly issue, test expanded sources and Resend simulation (5 weekly stories; 62 sources probed; 17 tests passed)
 - [x] Enable automatic daily and weekly website publication by default (first scheduled run still needs observation)
-- [x] Render read-only newsletter preview using the delivery template
+- [x] Render and visually verify polished read-only newsletter preview using the delivery template
+- [x] Refine editorial clarity and weekly diversity; 25 tests and two-candidate read-only live sample passed
+- [ ] Confirm one real owner inbox test (requires private RESEND_TEST_TO secret and explicit owner consent)
 - [ ] Verify a sender domain and configure public opt-in; enable real delivery only after privacy/abuse review
 - [x] Run initial synthetic single-agent vs multi-agent evaluation (see EVALUATION.md)
 - [ ] Larger human-reviewed quality benchmark, stronger event clustering, trend synthesis and long-run metrics (post-V1 improvements)

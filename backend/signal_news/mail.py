@@ -82,7 +82,7 @@ def story_section(story, site, lead=False):
     </td></tr>'''
 
 
-def render_edition(edition, stories, settings, unsubscribe, preview=False):
+def render_edition(edition, stories, settings, unsubscribe, preview=False, test_delivery=False):
     esc = html.escape
     site = settings.public_site.rstrip("/")
     demo = bool(edition.get("demo")) or any(s.get("demo") for s in stories)
@@ -92,7 +92,8 @@ def render_edition(edition, stories, settings, unsubscribe, preview=False):
     date_label = esc(edition_date(edition["date"]))
     edition_title = esc(edition["title"])
     issue_url = esc(site + ("/edition/"+quote(edition["id"], safe="") if edition.get("id") and not demo else "/"), quote=True)
-    note = f'<p style="text-align:center;font:12px/1.6 {SANS};color:{MUTED};margin:0 0 14px">Newsletter preview &nbsp;·&nbsp; <a style="{LINK}" href="{issue_url}">View web edition</a></p>' if preview else ""
+    preview_label = "Test newsletter" if test_delivery else "Newsletter preview"
+    note = f'<p style="text-align:center;font:12px/1.6 {SANS};color:{MUTED};margin:0 0 14px">{preview_label} &nbsp;·&nbsp; <a style="{LINK}" href="{issue_url}">View web edition</a></p>' if (preview or test_delivery) else ""
     demo_notice = f'<tr><td bgcolor="#f0ece5" style="padding:12px 22px;color:{MUTED};font:13px/1.5 {SANS}">Illustrative stories — not current reporting.</td></tr>' if demo else ""
     sections = []
     for i, story in enumerate(stories):
@@ -101,7 +102,7 @@ def render_edition(edition, stories, settings, unsubscribe, preview=False):
         sections.append(story_section(story, site, lead=i == 0))
     if not sections:
         sections.append(f'<tr><td style="padding:24px 22px;font:16px/1.6 {SANS};color:{MUTED}">No stories have been published in this edition.</td></tr>')
-    footer = "Newsletter preview. No email was sent." if preview else f'<a style="{LINK}" href="{esc(unsubscribe, quote=True)}">Unsubscribe</a>'
+    footer = "Test email only. You have not been subscribed." if test_delivery else "Newsletter preview. No email was sent." if preview else f'<a style="{LINK}" href="{esc(unsubscribe, quote=True)}">Unsubscribe</a>'
     return f'''<div style="background:#efece6;padding:20px 12px;color:{INK}">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center">
         <!--[if mso]><table role="presentation" width="640" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->

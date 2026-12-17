@@ -286,3 +286,29 @@ def test_graph_routes_readability_feedback_before_model_editor():
     story=process(build_graph(fake),cluster,choice,[])
     assert story is not None and fake.writes==2 and fake.edits==1
     assert story.headline.startswith("Researchers propose")
+
+
+def test_owner_inbox_test_is_explicit_and_does_not_subscribe(monkeypatch):
+    from signal_news import owner_email_smoke as smoke
+    from signal_news.config import Settings
+    sent=[]
+    class FakeStore:
+        def __init__(self,s):pass
+        def latest(self,kind):return {"id":"weekly-2026-12-17","title":"Weekly","date":"2026-12-17","story_ids":["a"],"demo":False}
+        def stories(self,ids):return [{"id":"a","headline":"A story","summary":"A summary","significance":"Context","category":"AI"}]
+    monkeypatch.setattr(smoke,"Store",FakeStore)
+    monkeypatch.setattr(smoke,"Settings",lambda:Settings(resend_key="fake"))
+    monkeypatch.setattr(smoke,"env",lambda name:"owner@example.com")
+    def fake_send(settings,to,subject,body,key):
+        sent.append((settings.sender,to,subject,body,key))
+        return "test-id"
+    monkeypatch.setattr(smoke,"send",fake_send)
+    smoke.main()
+    assert len(sent)==1 and sent[0][1]=="owner@example.com"
+    assert sent[0][0].endswith("<onboarding@resend.dev>") and sent[0][2].startswith("[TEST]")
+    assert "You have not been subscribed" in sent[0][3] and "No email was sent" not in sent[0][3]
+    assert "owner@example.com" not in sent[0][4]
+    import pytest
+    monkeypatch.setattr(smoke,"env",lambda name:"a@example.com,b@example.com")
+    with pytest.raises(RuntimeError):smoke.main()
+    assert len(sent)==1

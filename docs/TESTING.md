@@ -30,3 +30,7 @@ Updated the shared mail renderer with editorial hierarchy, accessible text links
 
 ### Editorial quality safeguards
 New regression tests verify research classification by source, weekly publisher balance, deduplication/invalid IDs, weekly membership from published daily editions, headline length and verbatim-paper-title correction through the graph. The manually runnable editorial preview workflow samples at most two live RSS candidates using the existing free model, with no database writes or email. It is a smoke test of readability and gates, not a general factual-accuracy evaluation.
+
+Read-only live editorial preview run 50007679179 (job 154149117035) succeeded: all nine feeds returned (46 recent items), 25 unit tests passed, two sampled drafts approved (an AWS ElastiCache update and an AI graph-planning paper). Word counts headline/summary/significance were 10/31/20 and 10/28/22 respectively. Temporary model rate limits recovered on the existing free provider. Neither story was published or emailed. Corresponding Verify run 50007679287 passed backend and frontend jobs. This is only a sample of two drafts, not a claim of comprehensive news coverage or accuracy.
+
+The owner inbox test is deliberately separate from subscriptions and simulators: a private secret identifies one consenting Resend account email. The workflow must be manually confirmed or explicitly triggered after owner approval. A provider acceptance does not establish actual inbox receipt.

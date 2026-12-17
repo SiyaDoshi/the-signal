@@ -19,3 +19,6 @@ Daily/weekly website publication is enabled by default following successful live
 
 ## Limitations
 Free service cold starts, delayed GitHub scheduling, API quotas and model quality; no guaranteed uptime or fact verification. Render and Vercel reader routes were verified live. The user confirmed the successful SQL migration. Live sending is disabled by default.
+
+### Optional free owner inbox test (before verified domain)
+Resend restricts its test sender to the account owner's email. With the owner's agreement, add the email used for Resend as private GitHub Actions repository secret `RESEND_TEST_TO`. Run the separate **Send one owner inbox test** workflow with confirm_send enabled. It uses the existing Resend sending key, reads a published edition, sends exactly one labeled test to that address, and never writes subscriber or delivery rows. No real addresses or provider error bodies are logged. Confirm the email is actually received; this does not open public signup. An owned/verified domain is still necessary to email other subscribers via Resend.
