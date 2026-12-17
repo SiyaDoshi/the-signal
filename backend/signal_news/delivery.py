@@ -1,5 +1,6 @@
 """Separate send job; never runs unless explicitly enabled. Resend idempotency + delivery ledger."""
 import argparse
+from datetime import datetime, timezone
 from .config import Settings,env
 from .store import Store
 from .mail import render_edition,send,subscriber_token
@@ -17,6 +18,8 @@ def deliver(kind):
     store=Store(s)
     edition=store.latest(kind)
     if not edition:return
+    if edition["date"]!=datetime.now(timezone.utc).date().isoformat():
+        print("No fresh edition; skipping delivery");return
     stories=store.stories(edition["story_ids"])
     limit=min(90,int(env("DAILY_SEND_LIMIT","50")))
     rows=store.select("subscribers",frequency="eq."+kind,confirmed="eq.true",unsubscribed_at="is.null",order="email.asc",limit=limit)

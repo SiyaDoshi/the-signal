@@ -121,3 +121,46 @@ def test_weekly_preview_does_not_publish_and_validates_ids():
 
 def test_subscription_readiness_is_closed_in_preview():
     assert TestClient(app).get("/health").json()["subscriptions_open"] is False
+
+def test_bulk_story_read_is_ordered_and_validated():
+    from signal_news.store import Store
+    store=Store(SimpleNamespace(supabase_url="https://example.com",service_key="sb_secret_fake"))
+    calls=[]
+    def select(table,**kwargs):
+        calls.append((table,kwargs))
+        return [{"id":"b"},{"id":"a"}]
+    store.select=select
+    assert store.stories(["a","b","invalid,filter"])==[{"id":"a"},{"id":"b"}]
+    assert len(calls)==1 and calls[0][1]["id"]=="in.(a,b)"
+
+def test_research_source_is_classified_by_evidence():
+    from signal_news.agents.curation import is_research_cluster
+    arxiv=source("r","Paper title").model_copy(update={"category":"Research","publisher":"arXiv CS AI"})
+    ordinary=source("a","Industry announcement")
+    assert is_research_cluster(Cluster(id="c",sources=[arxiv]))
+    assert not is_research_cluster(Cluster(id="d",sources=[arxiv,ordinary]))
+
+def test_email_smoke_forces_virtual_recipient(monkeypatch):
+    from signal_news import email_smoke
+    from signal_news.config import Settings
+    sent=[]
+    class FakeStore:
+        def __init__(self,s):pass
+        def latest(self,kind):return {"title":"Weekly","date":"2026-12-17","story_ids":["a"],"demo":False}
+        def stories(self,ids):return [{"id":"a","category":"AI","headline":"A story","summary":"A summary","significance":"Context"}]
+    def fake_send(settings,to,subject,body):
+        sent.append((settings.sender,to,subject,body))
+        return "simulated-id"
+    monkeypatch.setattr(email_smoke,"Store",FakeStore)
+    monkeypatch.setattr(email_smoke,"Settings",lambda:Settings(resend_key="fake"))
+    monkeypatch.setattr(email_smoke,"send",fake_send)
+    email_smoke.main()
+    assert len(sent)==1 and sent[0][1]=="delivered@resend.dev" and sent[0][0].endswith("<onboarding@resend.dev>")
+    assert "A story" in sent[0][3]
+
+def test_configured_sender_stays_closed_until_explicit_enable(monkeypatch):
+    from signal_news import api
+    from signal_news.config import Settings
+    monkeypatch.setattr(api,"s",Settings(demo=False,resend_key="fake",sender="test@example.com",public_site="https://example.com",subscription_secret="fake",subscriptions_enabled=False))
+    assert not api.subscriptions_open()
+    assert TestClient(api.app).post("/subscribe",json={"email":"test@example.com"}).status_code==503

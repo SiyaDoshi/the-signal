@@ -18,6 +18,7 @@ def send(settings,to,subject,body,key=None):
     with httpx.Client(timeout=20) as c:
         r=c.post("https://api.resend.com/emails",headers=headers,json={"from":settings.sender,"to":[to],"subject":subject,"html":body})
         r.raise_for_status()
+        return r.json().get("id")
 
 def confirmation(settings,email,token):
     url=html.escape(settings.public_site+"/subscribe?confirm="+token,quote=True)

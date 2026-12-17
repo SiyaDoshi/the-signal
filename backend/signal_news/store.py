@@ -1,6 +1,7 @@
 """Supabase Data API. Secret key stays server-side. No full article storage."""
 from datetime import datetime, timedelta, timezone
 import httpx
+import re
 from .models import Story, Edition
 from .clustering import similarity
 
@@ -53,7 +54,12 @@ class Store:
     def story(self,id):
         return next(iter(self.select("stories",select=PUBLIC_STORY_FIELDS,id="eq."+id,demo="eq.false",limit=1)),None)
     def stories(self,ids):
-        return [s for i in ids if (s:=self.story(i))]
+        # One request per edition instead of one request per story. IDs are generated hashes.
+        valid=[i for i in ids if re.fullmatch(r"[a-z0-9-]{1,64}", i)]
+        if not valid:return []
+        rows=self.select("stories",select=PUBLIC_STORY_FIELDS,id="in.("+",".join(valid)+")",demo="eq.false",limit=len(valid))
+        indexed={r["id"]:r for r in rows}
+        return [indexed[i] for i in valid if i in indexed]
     def latest(self,kind):
         return next(iter(self.select("editions",kind="eq."+kind,demo="eq.false",order="date.desc",limit=1)),None)
     def archive(self):

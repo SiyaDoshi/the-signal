@@ -16,8 +16,10 @@ const sample=[
 export function demoBrief(kind:"daily"|"weekly"="weekly"):Brief {return {edition:{id:"preview-"+kind,kind,date,title:kind==="daily"?"The Daily Edition":"The Weekly Edition",story_ids:sample.map(s=>s.id),trend:"",demo:true},stories:sample}}
 async function request<T>(path:string):Promise<T|null>{
  if(!api)return null;
- try{const r=await fetch(api.replace(/\/$/,"")+path,{cache:"no-store",signal:AbortSignal.timeout(35000)});if(!r.ok)return null;return await r.json() as T}catch{return null}
+ const r=await fetch(api.replace(/\/$/,"")+path,{cache:"no-store",signal:AbortSignal.timeout(50000)});if(r.status===404)return null;if(!r.ok)throw new Error("The news archive is temporarily unavailable.");return await r.json() as T
 }
 export async function getBrief(kind:"daily"|"weekly"){return api?await request<Brief>("/editions/latest?kind="+kind):demoBrief(kind)}
 export async function getStory(id:string){return api?await request<Story>("/story/"+encodeURIComponent(id)):sample.find(x=>x.id===id)??null}
 export async function getArchive(){return api?await request<Edition[]>("/editions"): [demoBrief().edition,demoBrief("daily").edition]}
+
+export async function getEdition(id:string){return api?await request<Brief>("/editions/"+encodeURIComponent(id)):null}

@@ -14,3 +14,6 @@ Initial local verification:
 - Frontend production build passed after changing the homepage default to Daily and displaying the actual story count.
 
 Live browser QA: production homepage displayed the two real daily stories, a story detail and source link, archive and saved edition; Weekly had no published edition yet. Signup UI rendered; no email was entered or sent. Desktop layout inspected. Full mobile review, email delivery and weekly publication remain pending.
+
+### Five-story integration
+Launch completion run 49994962647: 13 tests passed; 32 recent source candidates collected; 5 approved stories published, weekly preview selected 5. The model hit temporary 429 rate limits and held unsupported stories. A subsequent live browser check confirmed all five stories visible. The initial cold request was slow; a warm page displayed successfully. Source diversity, weekly publication and Resend simulation are the next gates.

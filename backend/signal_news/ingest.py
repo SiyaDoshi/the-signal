@@ -14,6 +14,9 @@ FEEDS = [
     ("GitHub Blog", "https://github.blog/feed/", "Engineering"),
     ("Microsoft Developer Blogs", "https://devblogs.microsoft.com/feed/", "Engineering"),
     ("OpenAI", "https://openai.com/news/rss.xml", "AI"),
+    ("Apple Newsroom", "https://www.apple.com/newsroom/rss-feed.rss", "Big Tech"),
+    ("AWS What's New", "https://aws.amazon.com/about-aws/whats-new/recent/feed/", "Engineering"),
+    ("NVIDIA Newsroom", "https://nvidianews.nvidia.com/releases.xml", "Big Tech"),
     ("Mozilla Blog", "https://blog.mozilla.org/en/feed/", "Big Tech"),
     ("arXiv CS AI", "https://rss.arxiv.org/rss/cs.AI", "Research"),
 
@@ -48,6 +51,7 @@ def collect(max_per_feed: int = 20, days: int = 3) -> list[Source]:
                         if len(buf) > 3_000_000:
                             raise ValueError("Feed too large")
                 feed = feedparser.parse(bytes(buf))
+                accepted = 0
                 for e in feed.entries[:max_per_feed]:
                     try:
                         link = canonical_url(e.link)
@@ -60,8 +64,10 @@ def collect(max_per_feed: int = 20, days: int = 3) -> list[Source]:
                         source = Source(id=stable_id(link), title=clean(e.title)[:300], publisher=publisher, url=link, date=stamp,
                                         excerpt=clean(e.get("summary",""))[:1500], category=category)
                         result[source.id] = source
+                        accepted += 1
                     except (ValueError, AttributeError):
                         continue
+                print(f"Feed collected: {publisher} ({accepted} recent entries)", flush=True)
             except Exception as exc:
                 print(f"Feed skipped: {publisher} ({type(exc).__name__})")
     return list(result.values())

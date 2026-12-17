@@ -17,7 +17,7 @@ app.add_middleware(CORSMiddleware,allow_origins=list(s.cors),allow_methods=["GET
 
 def db():return Store(s)
 def subscriptions_open():
-    return not s.demo and bool(s.resend_key and s.sender and s.public_site and s.subscription_secret)
+    return not s.demo and s.subscriptions_enabled and bool(s.resend_key and s.sender and s.public_site and s.subscription_secret)
 
 @app.get("/health")
 def health():return {"status":"ok","demo":s.demo,"subscriptions_open":subscriptions_open()}

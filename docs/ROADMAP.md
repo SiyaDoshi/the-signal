@@ -14,7 +14,9 @@
 - [x] Successful real provider and database end-to-end run (two real stories published)
 - [x] Deploy Render backend (free service; deployment logs confirmed)
 - [x] Deploy Vercel frontend and test production reading routes
-- [ ] Evaluate full five-story daily and weekly selection; activate schedule after launch QA
+- [x] Verify full five-story daily and weekly selection (live daily published, weekly selection dry-run)
+- [ ] Publish initial weekly issue, test expanded sources and Resend simulation
+- [ ] Activate schedule after launch QA
 - [ ] Confirm email sender/domain and consent; enable email only after tests
 - [ ] Single-agent vs multi-agent evaluation, stronger event clustering, trend synthesis, metrics
 - [ ] Review privacy, abuse protection, performance and accessible responsive reading UI in production

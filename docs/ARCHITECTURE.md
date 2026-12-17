@@ -33,4 +33,4 @@ Research/verification/writing/editor nodes share LangGraph state. Curation opera
 - Resend: verified-sender email only; opt-in confirmation and unsubscribe.
 
 ## Operational constraints
-A public hobby repository uses standard scheduled runners, but schedules may delay. Free hosting can sleep. Live jobs and email are separate explicit switches. Source URLs and publisher claims are evidence, not independent verification. Initial source extraction is limited to RSS headlines/descriptions. Full source articles are not fetched unless permission and review are added later.
+A public hobby repository uses standard scheduled runners, but schedules may delay. Free hosting can sleep. Live jobs, subscriber signup and email delivery are separate explicit switches. Source URLs and publisher claims are evidence, not independent verification. Source extraction is limited to RSS headlines/descriptions; new daily issues contain at most one research-only story. The weekly selector uses up to five published stories. Full source articles are not fetched unless permission and review are added later.

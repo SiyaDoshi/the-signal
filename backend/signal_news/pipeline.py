@@ -6,7 +6,7 @@ from .store import Store
 from .llm import LLM
 from .ingest import collect, stable_id
 from .clustering import group
-from .agents.curation import curate
+from .agents.curation import curate, is_research_cluster
 from .workflow import build_graph, process
 from .models import Edition, Curation
 from .demo import preview
@@ -35,9 +35,13 @@ def daily(s,store,llm,complete=False):
     picks=curate(llm,clusters,min(8,s.max_stories*2))
     by_id={c.id:c for c in clusters}
     graph=build_graph(llm)
+    research_count=0
     for choice in picks:
         if len(approved)>=s.max_stories:break
         cluster=by_id[choice.cluster_id]
+        research_only=is_research_cluster(cluster)
+        if research_only and research_count>=1:
+            print("Research-only candidate deferred for editorial diversity");continue
         try:
             q=" ".join(a.title for a in cluster.sources[:3])
             vector=safe_embed(llm,q)
@@ -48,6 +52,7 @@ def daily(s,store,llm,complete=False):
             if story.id in approved:continue
             store.save_story(story,safe_embed(llm,story.headline+" "+story.summary))
             approved.append(story.id)
+            if research_only:research_count+=1
             store.mark_seen([a.id for a in cluster.sources])
         except Exception as e:
             print("Story skipped:",type(e).__name__, getattr(getattr(e,"response",None),"status_code",""))
@@ -65,11 +70,11 @@ def weekly(s,store,llm,preview_only=False):
     if not preview_only and store.select("editions",id="eq."+id,limit=1):return
     candidates=store.recent(7,100)
     if not candidates:raise RuntimeError("No eligible stories for weekly selection")
-    chosen=llm.generate("Independently curate the most impactful stories of the week. Pick up to five IDs, based on significance and diversity. Do not invent IDs. Avoid repeating the same development.",{"stories":[{"id":r["id"],"headline":r["headline"],"summary":r["summary"],"score":r["score"],"category":r["category"]} for r in candidates]},Curation)
+    chosen=llm.generate("Independently curate the most impactful stories of the week. Pick up to five IDs, based on significance and diversity across major industry developments, publishers and categories. Avoid over-weighting technical preprints. Do not invent IDs. Avoid repeating the same development.",{"stories":[{"id":r["id"],"headline":r["headline"],"summary":r["summary"],"score":r["score"],"category":r["category"]} for r in candidates]},Curation)
     valid={r["id"] for r in candidates}
     ids=list(dict.fromkeys(c.cluster_id for c in chosen.choices if c.cluster_id in valid))[:5]
     if not ids:raise RuntimeError("No approved weekly selections")
-    if not preview_only:store.save_edition(Edition(id=id,kind="weekly",date=date,title="The Weekly Edition",story_ids=ids))
+    if not preview_only:store.save_edition(Edition(id=id,kind="weekly",date=date,title="The Weekly Edition",story_ids=ids,trend="Selected from the published stories available over the previous seven days."))
     print("Weekly selection:",len(ids))
 
 def main():
