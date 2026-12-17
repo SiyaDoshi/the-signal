@@ -10,7 +10,7 @@ class Settings:
     service_key: str = field(default_factory=lambda: env("SUPABASE_SECRET_KEY"))
     provider: str = field(default_factory=lambda: env("AI_PROVIDER", "groq"))
     groq_key: str = field(default_factory=lambda: env("GROQ_API_KEY"))
-    groq_model: str = field(default_factory=lambda: env("GROQ_MODEL", "llama-3.3-70b-versatile"))
+    groq_model: str = field(default_factory=lambda: env("GROQ_MODEL", "openai/gpt-oss-120b"))
     gemini_key: str = field(default_factory=lambda: env("GEMINI_API_KEY"))
     gemini_model: str = field(default_factory=lambda: env("GEMINI_MODEL"))
     embedding_model: str = field(default_factory=lambda: env("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"))

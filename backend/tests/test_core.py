@@ -54,3 +54,26 @@ def test_topic_priority():
 def test_tokens():
     s=SimpleNamespace(subscription_secret="secret")
     assert token_hash(subscriber_token(s,"a@example.com"))!=token_hash(subscriber_token(s,"b@example.com"))
+
+def test_rate_limit_retry(monkeypatch):
+    from signal_news.llm import post_with_retry
+    import httpx
+    monkeypatch.setattr("signal_news.llm.time.sleep",lambda _:None)
+    calls=[]
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429,headers={"retry-after":"0"}) if len(calls)==1 else httpx.Response(200,json={"ok":True})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        assert post_with_retry(c,"https://example.com",{},{}).json()=={"ok":True}
+    assert len(calls)==2
+
+def test_long_quota_exhaustion_does_not_retry():
+    from signal_news.llm import post_with_retry
+    import httpx,pytest
+    calls=[]
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429,headers={"retry-after":"10000"})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        with pytest.raises(httpx.HTTPStatusError):post_with_retry(c,"https://example.com",{},{})
+    assert len(calls)==1

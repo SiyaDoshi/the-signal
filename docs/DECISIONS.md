@@ -22,3 +22,6 @@
 | ADR-018 | Human-readable documentation and mocked workflow tests | Reproducible, inspectable architecture, compare single/multi-agent approaches later. |
 
 Status: proposed V1 decisions, initial code complete pending production verification. The 5-story cap is an implementation starting point, not a user-mandated maximum.
+
+### Provider repair
+The first live run (49982401860) reached Groq but returned HTTP 404 for the previously selected Llama 3.3 70B model. Groq's published free-tier model list now includes GPT-OSS 120B, while the Llama model is listed as Enterprise. Use `openai/gpt-oss-120b` by default; reduce curation input size, cap generation size, and retry short 429 delays. Do not switch to a paid tier. A narrowly scoped one-time integration workflow tests up to two approved stories on the repair commit, with delivery still disabled.

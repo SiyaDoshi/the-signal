@@ -44,11 +44,11 @@ def daily(s,store,llm):
             approved.append(story.id)
             store.mark_seen([a.id for a in cluster.sources])
         except Exception as e:
-            print("Story skipped:",type(e).__name__)
+            print("Story skipped:",type(e).__name__, getattr(getattr(e,"response",None),"status_code",""))
     if approved:
         store.save_edition(Edition(id=id,kind="daily",date=date,title="The Daily Edition",story_ids=approved))
         print("Published",len(approved),"stories")
-    else: print("No approved stories; no edition published")
+    else: raise RuntimeError("No approved stories; no edition published")
     store.cleanup()
 
 def weekly(s,store,llm):
