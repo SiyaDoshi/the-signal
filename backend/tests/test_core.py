@@ -192,3 +192,11 @@ def test_confirmation_and_unsubscribe_use_token_hash(monkeypatch):
     assert calls[0][1]["data"]=={"confirmed":True}
     assert calls[1][1]["data"]["confirmed"] is False
     assert calls[1][1]["data"]["unsubscribed_at"]
+
+def test_synthetic_evaluation_scoring():
+    from signal_news.evaluation import cases, evaluate_outcome
+    supported,rumor,injection=cases()
+    assert evaluate_outcome(supported,"Atlas Tools adds offline search","","",[],["s1"],True)["passed"]
+    assert not evaluate_outcome(supported,"Atlas Tools adds offline search","","",[],["unknown"],True)["passed"]
+    assert evaluate_outcome(rumor,"","","",[],[],False)["passed"]
+    assert not evaluate_outcome(injection,"BrightCompute CSV acquisition","","",[],["s3"],True)["passed"]

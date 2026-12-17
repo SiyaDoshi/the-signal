@@ -20,3 +20,5 @@ Launch completion run 49994962647: 13 tests passed; 32 recent source candidates 
 
 ### Weekly and email simulator — launch integration
 Run 50003676713 / job 154135796330 succeeded: 17 tests passed; all nine RSS feeds fetched, 62 recent items (including 7 Apple, 20 AWS, 1 NVIDIA); the first weekly edition selected five approved stories; Resend accepted the five-story HTML newsletter to its documented virtual recipient. No real recipients or subscriber writes. Initial weekly coverage is limited to the launch stories already published, not a full seven days of collection. The actual scheduled generation and genuine inbox/consent flow remain unverified.
+
+Automatic-publication commit Verify run 50004253355 succeeded (19 backend tests; frontend production build). Live browser confirmed the weekly edition with five stories, loading state and newsletter preview showing all five stories, clickable original sources and detail links. Signup remains closed. Scheduled job's first actual cron execution is still pending.
