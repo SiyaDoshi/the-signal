@@ -1,0 +1,24 @@
+# Architecture decision log
+
+| ID | Decision | Why / trade-off |
+|---|---|---|
+| ADR-001 | Technology-focused daily and weekly editions with optional topics | Clear audience; weekly curation is independent rather than collecting every daily item. |
+| ADR-002 | Five agents, Curation at edition level; Research, Verification, Writer and Editor in LangGraph | Real editorial specialization with bounded feedback. One story is processed once, not separately per subscriber. |
+| ADR-003 | Groq API by default, Gemini embeddings and alternate model provider | No local model downloads or charges by design; model and quota must be checked with actual account. No silent paid fallback. |
+| ADR-004 | Direct HTTP model SDK-equivalent integrations, not additional LangChain wrappers | LangGraph already handles control flow. Extra framework abstraction is unnecessary for two HTTP providers. |
+| ADR-005 | Supabase PostgreSQL + pgvector in Ireland | Existing familiar service, compact cloud storage. Secrets server-only, data API enabled, explicit grants, RLS. |
+| ADR-006 | Canonical URL and strict title clustering with semantic RAG for historical context | Cheap conservative first pass; event clustering can improve with embeddings and evaluation. |
+| ADR-007 | Persist only accepted stories, facts and source metadata, compact seen-source fingerprints, edition references | Avoid storing full articles or duplicates. No images hosted locally. |
+| ADR-008 | Scheduled GitHub Actions, no Redis/Celery/Celery Beat initially | Avoid always-on background worker cost. Can change if traffic justifies queues. |
+| ADR-009 | FastAPI + Next.js/TypeScript | Keep Python AI logic separate from reader UI. Server-only API proxy. |
+| ADR-010 | Email opt-in instead of accounts initially | A newsletter need not force sign-up/login; full Supabase Auth can be added for account preferences if needed. |
+| ADR-011 | Resend sending-only key and verified sender gate | Prevent unauthorized delivery and preserve zero-paid setup; actual domain ownership may cost money. |
+| ADR-012 | Cloud hosting only when needed | Vercel/Render untouched until deploy. Preview first, live processing/manual verification second. |
+| ADR-013 | No GraphRAG, MCP, A2A, Kubernetes, separate vector database, or extra services | They do not solve a current problem. |
+| ADR-014 | Minimal typography-led UI, no third-party photos in initial preview | Respect licenses and improve readability. Add permitted editorial photos only when useful. |
+| ADR-015 | Explicitly labeled demo content and fail-closed publication | No fabricated/unsupported news represented as real. |
+| ADR-016 | Verification and editor flags plus deterministic citation ID validation | AI is not a fact-checking authority; require source evidence, withhold uncertain stories. |
+| ADR-017 | Public repo, private secrets, read-only CI permissions | Free Actions; avoid secrets in source, public logs or preview. |
+| ADR-018 | Human-readable documentation and mocked workflow tests | Reproducible, inspectable architecture, compare single/multi-agent approaches later. |
+
+Status: proposed V1 decisions, initial code complete pending production verification. The 5-story cap is an implementation starting point, not a user-mandated maximum.

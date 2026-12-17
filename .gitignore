@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.pyc
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
