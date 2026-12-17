@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   test:
-    # Only enabled for the one provider repair commit, not routine code pushes.
-    if: github.event.head_commit.message == 'Improve source attribution and retry live smoke'
+    # One explicit launch integration test; never runs on routine pushes.
+    if: github.event.head_commit.message == 'Complete launch edition and verify weekly selection'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -25,7 +25,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       AI_PROVIDER: groq
       GROQ_MODEL: openai/gpt-oss-120b
-      MAX_STORIES: "2"
+      MAX_STORIES: "5"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,5 +33,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-      - name: Test private database publication
-        run: python -m signal_news.pipeline --kind daily --live
+      - name: Complete launch daily edition with approved stories
+        run: python -m signal_news.pipeline --kind daily --live --complete-daily
+      - name: Test independent weekly selection without publishing
+        run: python -m signal_news.pipeline --kind weekly --live --preview-weekly

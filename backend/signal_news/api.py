@@ -16,8 +16,11 @@ app=FastAPI(title="The Signal",version="0.1.0")
 app.add_middleware(CORSMiddleware,allow_origins=list(s.cors),allow_methods=["GET","POST"],allow_headers=["Content-Type"])
 
 def db():return Store(s)
+def subscriptions_open():
+    return not s.demo and bool(s.resend_key and s.sender and s.public_site and s.subscription_secret)
+
 @app.get("/health")
-def health():return {"status":"ok","demo":s.demo}
+def health():return {"status":"ok","demo":s.demo,"subscriptions_open":subscriptions_open()}
 @app.get("/editions/latest")
 def latest(kind:Literal["daily","weekly"]="daily"):
     if s.demo:
@@ -52,7 +55,7 @@ def subscribe(req:Subscribe):
     email=req.email.strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):raise HTTPException(422,"Enter a valid email")
     if any(i not in CATEGORIES for i in req.topics):raise HTTPException(422,"Invalid topics")
-    if s.demo or not(s.resend_key and s.sender and s.public_site and s.subscription_secret):raise HTTPException(503,"Subscriptions are not open yet")
+    if not subscriptions_open():raise HTTPException(503,"Subscriptions are not open yet")
     # Do not reset an existing confirmed subscription or allow repeated confirmation spam.
     store=db()
     existing=store.select("subscribers",email="eq."+email,limit=1)

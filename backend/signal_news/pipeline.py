@@ -17,21 +17,24 @@ def safe_embed(llm,text):
         print("Embedding skipped:",type(e).__name__)
         return None
 
-def daily(s,store,llm):
+def daily(s,store,llm,complete=False):
     date=datetime.now(timezone.utc).date().isoformat()
     id="daily-"+date
-    if store.select("editions",id="eq."+id,limit=1):
+    existing=store.select("editions",id="eq."+id,limit=1)
+    approved=list(existing[0]["story_ids"]) if existing else []
+    if existing and (not complete or len(approved)>=s.max_stories):
         print("Daily edition already exists."); return
+    initial_count=len(approved)
     sources=collect()
     seen=store.seen()
     sources=[a for a in sources if a.id not in seen]
     clusters=group(sources)
     print(f"Collected {len(sources)} new sources in {len(clusters)} clusters",flush=True)
-    if not clusters: print("No new sources."); return
+    if not clusters:
+        print("No new sources."); return
     picks=curate(llm,clusters,min(8,s.max_stories*2))
     by_id={c.id:c for c in clusters}
     graph=build_graph(llm)
-    approved=[]
     for choice in picks:
         if len(approved)>=s.max_stories:break
         cluster=by_id[choice.cluster_id]
@@ -42,36 +45,45 @@ def daily(s,store,llm):
             story=process(graph,cluster,choice,history)
             if story is None:
                 print("Story held for insufficient evidence or editor rejection");continue
+            if story.id in approved:continue
             store.save_story(story,safe_embed(llm,story.headline+" "+story.summary))
             approved.append(story.id)
             store.mark_seen([a.id for a in cluster.sources])
         except Exception as e:
             print("Story skipped:",type(e).__name__, getattr(getattr(e,"response",None),"status_code",""))
-    if approved:
-        store.save_edition(Edition(id=id,kind="daily",date=date,title="The Daily Edition",story_ids=approved))
+    if len(approved)>initial_count:
+        store.save_edition(Edition(id=id,kind="daily",date=date,title="The Daily Edition",story_ids=approved),replace=bool(existing))
         print("Published",len(approved),"stories")
+    elif approved:
+        print("Kept existing",len(approved),"stories; no additional approvals")
     else: raise RuntimeError("No approved stories; no edition published")
     store.cleanup()
 
-def weekly(s,store,llm):
+def weekly(s,store,llm,preview_only=False):
     date=datetime.now(timezone.utc).date().isoformat()
     id="weekly-"+date
-    if store.select("editions",id="eq."+id,limit=1):return
+    if not preview_only and store.select("editions",id="eq."+id,limit=1):return
     candidates=store.recent(7,100)
-    if not candidates:return
-    chosen=llm.generate("Independently curate the most impactful stories of the week. Pick up to seven IDs, based on significance and diversity. Do not invent IDs. Avoid repeating the same development.",{"stories":[{"id":r["id"],"headline":r["headline"],"summary":r["summary"],"score":r["score"],"category":r["category"]} for r in candidates]},Curation)
+    if not candidates:raise RuntimeError("No eligible stories for weekly selection")
+    chosen=llm.generate("Independently curate the most impactful stories of the week. Pick up to five IDs, based on significance and diversity. Do not invent IDs. Avoid repeating the same development.",{"stories":[{"id":r["id"],"headline":r["headline"],"summary":r["summary"],"score":r["score"],"category":r["category"]} for r in candidates]},Curation)
     valid={r["id"] for r in candidates}
-    ids=list(dict.fromkeys(c.cluster_id for c in chosen.choices if c.cluster_id in valid))[:7]
-    if ids:store.save_edition(Edition(id=id,kind="weekly",date=date,title="The Weekly Edition",story_ids=ids))
+    ids=list(dict.fromkeys(c.cluster_id for c in chosen.choices if c.cluster_id in valid))[:5]
+    if not ids:raise RuntimeError("No approved weekly selections")
+    if not preview_only:store.save_edition(Edition(id=id,kind="weekly",date=date,title="The Weekly Edition",story_ids=ids))
     print("Weekly selection:",len(ids))
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--kind",choices=["daily","weekly"],default="daily");p.add_argument("--live",action="store_true")
+    p.add_argument("--complete-daily",action="store_true",help="Explicitly complete an incomplete daily edition; never alters existing stories")
+    p.add_argument("--preview-weekly",action="store_true",help="Select real stories without publishing a weekly edition")
     a=p.parse_args();s=Settings()
+    if a.complete_daily and (not a.live or a.kind!="daily"):p.error("--complete-daily requires --live --kind daily")
+    if a.preview_weekly and (not a.live or a.kind!="weekly"):p.error("--preview-weekly requires --live --kind weekly")
     if not a.live:
         edition,stories=preview()
         print("Demo edition:",edition.title,len(stories),"fictional stories; no database write");return
     store=Store(s);llm=LLM(s)
-    (daily if a.kind=="daily" else weekly)(s,store,llm)
+    if a.kind=="daily":daily(s,store,llm,complete=a.complete_daily)
+    else:weekly(s,store,llm,preview_only=a.preview_weekly)
 
 if __name__=="__main__":main()

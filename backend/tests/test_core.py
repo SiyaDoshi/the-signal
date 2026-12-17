@@ -77,3 +77,47 @@ def test_long_quota_exhaustion_does_not_retry():
     with httpx.Client(transport=httpx.MockTransport(handler)) as c:
         with pytest.raises(httpx.HTTPStatusError):post_with_retry(c,"https://example.com",{},{})
     assert len(calls)==1
+
+def test_complete_existing_daily_preserves_stories(monkeypatch):
+    from signal_news import pipeline
+    from signal_news.models import Story
+    import pytest
+    item=source("new-source","New technology announcement")
+    choice=Choice(cluster_id="placeholder",title="New",category="AI",score=75,depth="standard",reason="Relevant")
+    new_story=Story(id="new-story",headline="New technology",summary="An attributed announcement.",significance="Worth following.",detail=[],category="AI",depth="standard",score=75,sources=[])
+    class FakeStore:
+        saved=None
+        def select(self,*args,**kwargs):return [{"story_ids":["existing-story"]}]
+        def seen(self):return set()
+        def context(self,*args):return []
+        def save_story(self,*args):pass
+        def mark_seen(self,*args):pass
+        def cleanup(self):pass
+        def save_edition(self,edition,replace=False):self.saved=(edition.story_ids,replace)
+    store=FakeStore()
+    monkeypatch.setattr(pipeline,"collect",lambda:[item])
+    monkeypatch.setattr(pipeline,"curate",lambda llm,clusters,limit:[choice.model_copy(update={"cluster_id":clusters[0].id})])
+    monkeypatch.setattr(pipeline,"build_graph",lambda llm:None)
+    monkeypatch.setattr(pipeline,"process",lambda *args:new_story)
+    llm=SimpleNamespace(embed=lambda text:None)
+    settings=SimpleNamespace(max_stories=2)
+    pipeline.daily(settings,store,llm)
+    assert store.saved is None
+    pipeline.daily(settings,store,llm,complete=True)
+    assert store.saved==(["existing-story","new-story"],True)
+
+def test_weekly_preview_does_not_publish_and_validates_ids():
+    from signal_news.pipeline import weekly
+    class FakeStore:
+        saved=False
+        def recent(self,*args):
+            return [{"id":"a","headline":"Headline","summary":"Summary","score":70,"category":"AI"}]
+        def save_edition(self,*args):self.saved=True
+    store=FakeStore()
+    def choose(*args):
+        return Curation(choices=[Choice(cluster_id=i,title="Headline",category="AI",score=70,depth="standard",reason="Relevant") for i in ["a","a","unknown"]])
+    weekly(None,store,SimpleNamespace(generate=choose),preview_only=True)
+    assert not store.saved
+
+def test_subscription_readiness_is_closed_in_preview():
+    assert TestClient(app).get("/health").json()["subscriptions_open"] is False

@@ -31,3 +31,6 @@ The first model-repair smoke run (49984269921) reached the new Groq model but pu
 
 ### Launch default
 The homepage opens the daily edition because it is the first live edition available. Weekly remains explicitly selectable; show the actual story count, not a fixed reading-time estimate.
+
+### Production QA and launch completion
+Vercel production URL: https://the-signal-teal.vercel.app/. Verified the Daily homepage, story/source link rendering, archive, saved edition, weekly empty state and subscription controls in a live browser. Signup now reads a readiness boolean from the API and stays closed until email configuration exists, so we do not collect email addresses with no working sender. The mobile heading sizes were tightened to reduce wrapping/overflow risk. An explicit complete-daily mode can append approved stories to the incomplete initial smoke edition without replacing existing stories; routine scheduled generation remains idempotent. This mode is authorized only for the launch test before newsletter delivery is active. Weekly selection is capped at five and tested against existing stories without publishing prematurely.

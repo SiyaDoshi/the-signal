@@ -41,8 +41,8 @@ class Store:
         data=story.model_dump(mode="json")
         if vector is not None: data["embedding"]=vector
         self.upsert("stories",data,"id",ignore=True)
-    def save_edition(self,edition):
-        self.upsert("editions",edition.model_dump(mode="json"),"id",ignore=True)
+    def save_edition(self,edition,replace=False):
+        self.upsert("editions",edition.model_dump(mode="json"),"id",ignore=not replace)
     def seen(self):
         return {r["source_id"] for r in self.select("seen_sources",select="source_id",limit=5000)}
     def mark_seen(self,ids):

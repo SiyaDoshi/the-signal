@@ -12,3 +12,5 @@ Initial local verification:
 - One-time live integration smoke run 49984696441 collected 14 source items and published two stories to Supabase. Email delivery remained off. News quality and semantic retrieval still require systematic evaluation.
 - Render build and startup succeeded, based on the deployment log supplied by the user. API health and daily edition were reported accessible by the user. Independent production browser checks remain pending.
 - Frontend production build passed after changing the homepage default to Daily and displaying the actual story count.
+
+Live browser QA: production homepage displayed the two real daily stories, a story detail and source link, archive and saved edition; Weekly had no published edition yet. Signup UI rendered; no email was entered or sent. Desktop layout inspected. Full mobile review, email delivery and weekly publication remain pending.
