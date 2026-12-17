@@ -23,3 +23,6 @@
 - [x] Run initial synthetic single-agent vs multi-agent evaluation (see EVALUATION.md)
 - [ ] Larger human-reviewed quality benchmark, stronger event clustering, trend synthesis and long-run metrics (post-V1 improvements)
 - [ ] Review privacy, abuse protection, performance and accessible responsive reading UI in production
+
+## Newsletter visual design
+The browser preview and outgoing email share one image-free editorial template: an ivory paper surface, burgundy masthead accent, human-readable issue date and story count, prominent lead story, and a clearly labeled significance block for every story. All five stories retain full summaries, detail links and up to two original sources. Inline styling and presentation tables avoid external fonts, images, tracking and unnecessary client-side code; the design stays readable on narrow screens. Demo content is explicitly marked and rejected by the actual delivery renderer. No new service or paid feature is required. Inbox-client rendering still needs a real mail test after a verified sender is available.

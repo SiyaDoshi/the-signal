@@ -24,3 +24,6 @@ Run 50003676713 / job 154135796330 succeeded: 17 tests passed; all nine RSS feed
 Automatic-publication commit Verify run 50004253355 succeeded (19 backend tests; frontend production build). Live browser confirmed the weekly edition with five stories, loading state and newsletter preview showing all five stories, clickable original sources and detail links. Signup remains closed. Scheduled job's first actual cron execution is still pending.
 
 Evaluation run 50004679666 completed with 20 tests passing. All synthetic cases executed with the configured Groq model; single-call path passed 1/3 and the story-level multi-agent graph passed 3/3. The multi-agent path took more calls and time; see EVALUATION.md for the limited scope and metrics.
+
+### Newsletter design refinement
+Updated the shared mail renderer with editorial hierarchy, accessible text links, safe source URL filtering, date formatting and an explicit fictional-preview guard. Added regression coverage for both preview and delivery HTML; real inbox-client rendering remains a launch gate.

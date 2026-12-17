@@ -173,7 +173,10 @@ def test_newsletter_preview_is_read_only_and_labeled(monkeypatch):
     assert response.status_code==200
     assert "Newsletter preview" in response.text and "No email was sent" in response.text
     assert "unsubscribe=" not in response.text
-    assert response.text.count("Read the story")==5
+    assert response.text.count(">Read the story</a>")==5
+    assert response.text.count("Why it matters.</strong>")==5
+    assert "Illustrative stories — not current reporting." in response.text
+    assert "The big story" in response.text and "On our radar" in response.text
 
 def test_confirmation_and_unsubscribe_use_token_hash(monkeypatch):
     from signal_news import api
@@ -200,3 +203,20 @@ def test_synthetic_evaluation_scoring():
     assert not evaluate_outcome(supported,"Atlas Tools adds offline search","","",[],["unknown"],True)["passed"]
     assert evaluate_outcome(rumor,"","","",[],[],False)["passed"]
     assert not evaluate_outcome(injection,"BrightCompute CSV acquisition","","",[],["s3"],True)["passed"]
+
+
+def test_newsletter_delivery_uses_same_readable_layout_and_safe_links():
+    from signal_news.mail import render_edition
+    import pytest
+    settings=SimpleNamespace(public_site="https://example.com")
+    edition={"id":"edition-1","title":"The Weekly Edition","date":"2026-12-17"}
+    story={"id":"first","headline":"A < new story","category":"AI","summary":"Example & summary","significance":"Why it matters: New context","sources":[{"publisher":"Good source","url":"https://source.example/post?a=1&b=2"},{"publisher":"Bad source","url":"javascript:alert(1)"}]}
+    result=render_edition(edition,[story],settings,"https://example.com/unsubscribe?token=abc")
+    assert "December 17, 2026" in result and ">1 story<" in result
+    assert "A &lt; new story" in result and "Example &amp; summary" in result
+    assert "Why it matters.</strong> New context" in result
+    assert "https://source.example/post?a=1&amp;b=2" in result and "javascript:" not in result
+    assert "https://example.com/edition/edition-1" in result and "https://example.com/unsubscribe?token=abc" in result
+    assert "Newsletter preview" not in result and "On our radar" not in result
+    with pytest.raises(ValueError):
+        render_edition({**edition,"demo":True},[story],settings,"https://example.com/unsubscribe")
