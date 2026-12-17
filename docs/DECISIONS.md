@@ -28,3 +28,6 @@ The first live run (49982401860) reached Groq but returned HTTP 404 for the prev
 
 ### Source-quality repair
 The first model-repair smoke run (49984269921) reached the new Groq model but published zero stories: the review graph held both candidates. The initial RSS list also had two unavailable feeds. We narrowed sources to substantive first-party RSS and research abstracts, interleave publishers during curation, permit accurately attributed single-original-source announcements without claiming independent corroboration, and log count/status rather than raw prompts or secrets. A bounded backup candidate list allows rejected stories to be replaced without relaxing the evidence gate. Free-tier limit handling remains in force.
+
+### Launch default
+The homepage opens the daily edition because it is the first live edition available. Weekly remains explicitly selectable; show the actual story count, not a fixed reading-time estimate.

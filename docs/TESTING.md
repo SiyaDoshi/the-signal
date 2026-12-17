@@ -6,3 +6,9 @@ Initial local verification:
 - Next.js production build: passed, including route generation and TypeScript checks.
 - Browser visual smoke test: not completed because the execution environment did not contain a working Chromium binary. Live browser review remains required after deployment.
 - Real Supabase/LLM/RSS and email calls: not verified. The next gate is schema installation and a manual live job with source review.
+
+## Deployment verification — December 16, 2026
+- GitHub Actions Verify passed after the source-quality repair; 10 backend tests passed.
+- One-time live integration smoke run 49984696441 collected 14 source items and published two stories to Supabase. Email delivery remained off. News quality and semantic retrieval still require systematic evaluation.
+- Render build and startup succeeded, based on the deployment log supplied by the user. API health and daily edition were reported accessible by the user. Independent production browser checks remain pending.
+- Frontend production build passed after changing the homepage default to Daily and displaying the actual story count.

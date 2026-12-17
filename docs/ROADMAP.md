@@ -9,10 +9,11 @@
 - [x] Editorial preview frontend, story pages, archive, newsletter form
 - [x] Opt-in confirmation and separate gated delivery implementation
 - [x] CI and scheduled workflow configuration
-- [ ] Apply database migration in user's new project
+- [x] Apply database migration in user's new project (user confirmed SQL succeeded)
 - [ ] Confirm feed terms and live data coverage; evaluate model quotas
-- [ ] Successful real provider and database end-to-end run
-- [ ] Deploy Render and Vercel
+- [x] Successful real provider and database end-to-end run (two real stories published)
+- [x] Deploy Render backend (free service; deployment logs confirmed)
+- [ ] Deploy Vercel frontend and test production routes
 - [ ] Confirm email sender/domain and consent; enable email only after tests
 - [ ] Single-agent vs multi-agent evaluation, stronger event clustering, trend synthesis, metrics
 - [ ] Review privacy, abuse protection, performance and accessible responsive reading UI in production
