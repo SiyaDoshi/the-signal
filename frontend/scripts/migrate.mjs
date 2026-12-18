@@ -68,6 +68,7 @@ async function main() {
 
 if (process.argv[1] && process.argv[1].endsWith("migrate.mjs")) main().catch(async (err) => {
   console.log("migrate: skipped after error:", err.message);
-  const host = url ? parse(url).host || "unparsed" : "";
-  await report("error", `${err.code || ""} ${err.message} (host ${host})`);
+  const p = url ? parse(url) : {};
+  const ref = Boolean((process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").match(/^https:\/\/([a-z0-9]+)\.supabase\.co/));
+  await report("error", `${err.code || ""} ${err.message} (host ${p.host || "unparsed"}, user ${p.user ? p.user.split(".")[0] + (p.user.includes(".") ? ".<ref>" : "") : "?"}, password length ${p.password?.length ?? 0}, project ref found ${ref})`);
 });
