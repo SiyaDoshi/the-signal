@@ -1,0 +1,27 @@
+name: Voice samples
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/voice-samples.yml"]
+permissions:
+  contents: read
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q espeak-ng ffmpeg
+      - run: pip install -r requirements.txt -r requirements-audio.txt
+      - run: python -m signal_news.audio sample
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-samples
+          path: backend/voice-samples

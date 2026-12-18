@@ -1,63 +1,112 @@
-name: Generate news edition
+name: Publish The Signal
 on:
+  schedule:
+    - cron: "23 */4 * * *"   # observe: record new items every 4 hours (momentum)
+    - cron: "47 0 * * *"     # daily edition, ~6:15 IST / evening before in the US
+    - cron: "37 1 * * 0"     # weekly edition, Sunday
   workflow_dispatch:
     inputs:
-      kind:
-        description: Edition type
+      job:
+        description: What to run
         type: choice
-        options: [daily, weekly]
+        options: [daily, weekly, observe]
         default: daily
-      live:
-        description: Write real news to the configured Supabase project
+      force:
+        description: Rebuild today's edition if it already exists
         type: boolean
         default: false
-  schedule:
-    - cron: "17 3 * * *"
-    - cron: "37 3 * * 0"
+      evaluate:
+        description: Also compare with a single model on the same events
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
   group: news-pipeline
   cancel-in-progress: false
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+  GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://the-signal-teal.vercel.app' }}
 jobs:
-  generate:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_NEWS_PIPELINE != 'false'
+  pick:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    outputs:
+      job: ${{ steps.pick.outputs.job }}
+    steps:
+      - id: pick
+        run: |
+          case "${{ github.event.schedule }}" in
+            "23 */4 * * *") echo "job=observe" >> "$GITHUB_OUTPUT" ;;
+            "37 1 * * 0") echo "job=weekly" >> "$GITHUB_OUTPUT" ;;
+            "47 0 * * *") echo "job=daily" >> "$GITHUB_OUTPUT" ;;
+            *) echo "job=${{ inputs.job || 'daily' }}" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  edition:
+    needs: pick
+    if: vars.ENABLE_NEWS_PIPELINE != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run ${{ needs.pick.outputs.job }}
+        run: |
+          JOB="${{ needs.pick.outputs.job }}"
+          ARGS=""
+          if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          if [ "$JOB" = "daily" ] && [ "${{ inputs.evaluate }}" != "false" ]; then ARGS="$ARGS --evaluate"; fi
+          python -m signal_news.pipeline "$JOB" $ARGS
+      - name: Publish the email preview
+        if: needs.pick.outputs.job != 'observe'
+        run: python -m signal_news.delivery preview "${{ needs.pick.outputs.job }}"
+
+  audio:
+    needs: [pick, edition]
+    if: needs.pick.outputs.job != 'observe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: backend
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-120b' }}
-      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-      AI_PROVIDER: ${{ vars.AI_PROVIDER || 'groq' }}
-      MAX_STORIES: "5"
+      SIGNAL_VOICE: ${{ vars.SIGNAL_VOICE || 'af_heart' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update -q && sudo apt-get install -y -q espeak-ng ffmpeg
+      - run: pip install -r requirements.txt -r requirements-audio.txt
+      - run: python -m signal_news.audio "${{ needs.pick.outputs.job }}"
+
+  deliver:
+    needs: [pick, edition]
+    if: needs.pick.outputs.job != 'observe' && vars.ENABLE_EMAIL_DELIVERY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      NEWSLETTER_FROM: ${{ vars.NEWSLETTER_FROM }}
+      SUBSCRIPTION_SECRET: ${{ secrets.SUBSCRIPTION_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Run edition
-        env:
-          KIND: ${{ inputs.kind || (github.event.schedule == '37 3 * * 0' && 'weekly' || 'daily') }}
-          LIVE: ${{ github.event_name == 'schedule' || inputs.live }}
-        run: |
-          if [ "$LIVE" = "true" ]; then
-            python -m signal_news.pipeline --kind "$KIND" --live
-          else
-            python -m signal_news.pipeline --kind "$KIND"
-          fi
-      - name: Deliver opt-in newsletter
-        if: vars.ENABLE_EMAIL_DELIVERY == 'true' && (github.event_name == 'schedule' || inputs.live)
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          NEWSLETTER_FROM: ${{ vars.NEWSLETTER_FROM }}
-          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
-          SUBSCRIPTION_SECRET: ${{ secrets.SUBSCRIPTION_SECRET }}
-          KIND: ${{ inputs.kind || (github.event.schedule == '37 3 * * 0' && 'weekly' || 'daily') }}
-        run: python -m signal_news.delivery --kind "$KIND"
+      - run: python -m signal_news.delivery "${{ needs.pick.outputs.job }}"

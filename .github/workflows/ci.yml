@@ -18,7 +18,6 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-      - run: python -m signal_news.pipeline
   frontend:
     runs-on: ubuntu-latest
     defaults:
