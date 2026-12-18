@@ -1,1 +1,0 @@
-export default function Loading(){return <main className="shell narrow empty" aria-busy="true"><p className="eyebrow">The Signal</p><h1 className="page-title">Loading the briefing…</h1><p>Preparing the latest available edition.</p></main>}
