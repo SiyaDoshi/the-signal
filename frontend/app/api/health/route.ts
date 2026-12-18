@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
-import { mode } from "../../../lib/db";
+import { mode, rest } from "../../../lib/db";
 
 export const dynamic = "force-dynamic";
 
 /** Which settings the site sees, as yes/no only. Never returns values. */
-export function GET() {
+export async function GET() {
+  let schema: "current" | "pending" | "unknown" = "unknown";
+  if (mode === "supabase") {
+    try {
+      await rest("editions?select=sections,day_line,log&limit=1", { cache: "no-store" });
+      schema = "current";
+    } catch {
+      schema = "pending";
+    }
+  }
   const has = (...names: string[]) => names.some((n) => Boolean(process.env[n]));
   return NextResponse.json({
     mode,
+    schema,
     supabase_url: has("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"),
     supabase_secret: has("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"),
     database_url: has("SUPABASE_DB_URL", "POSTGRES_URL_NON_POOLING", "POSTGRES_URL"),
