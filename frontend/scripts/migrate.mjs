@@ -44,8 +44,20 @@ async function main() {
   }
   const { default: pg } = await import("pg");
   // Supabase's pooler presents a certificate Node doesn't chain by default; the connection is still encrypted.
-  const client = new pg.Client({ ...parse(url), ssl: { rejectUnauthorized: false } });
-  await client.connect();
+  const cfg = parse(url);
+  // Supabase's template wraps the password in [brackets]; people often keep them.
+  const passwords = [cfg.password];
+  if (/^\[.*\]$/s.test(cfg.password || "")) passwords.unshift(cfg.password.slice(1, -1));
+  let client;
+  for (const [i, password] of passwords.entries()) {
+    client = new pg.Client({ ...cfg, password, ssl: { rejectUnauthorized: false } });
+    try {
+      await client.connect();
+      break;
+    } catch (err) {
+      if (i === passwords.length - 1) throw err;
+    }
+  }
   try {
     await client.query("create table if not exists public.schema_migrations (version text primary key, applied_at timestamptz not null default now())");
     await client.query("alter table public.schema_migrations enable row level security");
@@ -70,5 +82,5 @@ if (process.argv[1] && process.argv[1].endsWith("migrate.mjs")) main().catch(asy
   console.log("migrate: skipped after error:", err.message);
   const p = url ? parse(url) : {};
   const ref = Boolean((process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").match(/^https:\/\/([a-z0-9]+)\.supabase\.co/));
-  await report("error", `${err.code || ""} ${err.message} (host ${p.host || "unparsed"}, user ${p.user ? p.user.split(".")[0] + (p.user.includes(".") ? ".<ref>" : "") : "?"}, password length ${p.password?.length ?? 0}, project ref found ${ref})`);
+  await report("error", `${err.code || ""} ${err.message} (host ${p.host || "unparsed"}, user ${p.user ? p.user.split(".")[0] + (p.user.includes(".") ? ".<ref>" : "") : "?"}, password length ${p.password?.length ?? 0}, bracketed ${/^\[.*\]$/s.test(p.password || "")}, project ref found ${ref})`);
 });
