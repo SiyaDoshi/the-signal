@@ -2,19 +2,29 @@
 // Uses the Postgres URL that the Vercel–Supabase integration provides. It never fails the
 // build: if no database URL is set or a migration errors, the site still deploys and the
 // pipeline keeps writing the columns that exist.
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const url = process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations");
 
+// The outcome is baked into the build so /api/health can report it (no URLs or secrets).
+const statusFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../lib/migrate-status.json");
+const report = (status, detail = "") =>
+  writeFile(statusFile, JSON.stringify({ status, detail: String(detail).replace(/postgres(ql)?:\/\/\S+/g, "[url]").slice(0, 300), at: new Date().toISOString() }))
+    .catch(() => {});
+
 async function main() {
-  if (!url) return console.log("migrate: no database URL configured; skipping");
+  if (!url) {
+    await report("no database URL");
+    return console.log("migrate: no database URL configured; skipping");
+  }
   let files;
   try {
     files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
   } catch {
+    await report("migrations folder not in build", dir);
     return console.log("migrate: migrations folder not available in this build; skipping");
   }
   const { default: pg } = await import("pg");
@@ -35,9 +45,13 @@ async function main() {
       await client.query("insert into public.schema_migrations(version) values ($1) on conflict do nothing", [file]);
     }
     console.log("migrate: up to date");
+    await report("up to date", files.join(", "));
   } finally {
     await client.end();
   }
 }
 
-main().catch((err) => console.log("migrate: skipped after error:", err.message));
+main().catch(async (err) => {
+  console.log("migrate: skipped after error:", err.message);
+  await report("error", `${err.code || ""} ${err.message}`);
+});

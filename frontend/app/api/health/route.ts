@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { mode, rest } from "../../../lib/db";
+import migration from "../../../lib/migrate-status.json";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export async function GET() {
   return NextResponse.json({
     mode,
     schema,
+    migration,
     supabase_url: has("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"),
     supabase_secret: has("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"),
     database_url: has("SUPABASE_DB_URL", "POSTGRES_URL_NON_POOLING", "POSTGRES_URL"),
