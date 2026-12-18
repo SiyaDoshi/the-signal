@@ -31,6 +31,15 @@ jobs:
           echo "settings: $(curl -fsSL "$SITE/api/health")"
           id=$(curl -fsSL "$SITE/archive" | grep -o 'edition/daily-[0-9-]*' | head -1 | cut -d/ -f2)
           [ -n "$id" ] && check "/edition/$id/how" "Every shortlisted event"
+          [ -n "$id" ] && check "/edition/$id" "<audio"
+          sid=$(curl -fsSL "$SITE/edition/$id" | grep -o 'href="/story/[a-z0-9-]*' | head -1 | cut -d/ -f3)
+          [ -n "$sid" ] && check "/story/$sid" "Who it affects\|Why it matters"
+          if [ -n "$sid" ]; then
+            ask=$(curl -sS -X POST "$SITE/api/ask" -H 'content-type: application/json' \
+              -d "{\"story_id\":\"$sid\",\"question\":\"Explain this in one sentence.\"}")
+            echo "ask: ${ask:0:300}"
+            grep -q '"answer"' <<<"$ask" || { echo "FAIL ask"; fail=1; }
+          fi
           exit $fail
       - name: Diagnose
         if: failure()
