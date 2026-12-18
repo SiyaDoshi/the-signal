@@ -15,6 +15,17 @@ const report = (status, detail = "") =>
   writeFile(statusFile, JSON.stringify({ status, detail: String(detail).replace(/postgres(ql)?:\/\/\S+/g, "[url]").slice(0, 300), at: new Date().toISOString() }))
     .catch(() => {});
 
+/** Split a Postgres URL by hand, so a password with unescaped @ # / ? : still works. */
+export function parse(raw) {
+  const m = raw.trim().match(/^postgres(?:ql)?:\/\/([^:]+):(.*)@([^@/:?#]+)(?::(\d+))?(?:\/([^?#]*))?(?:[?#].*)?$/s);
+  if (!m) return { connectionString: raw.trim() };
+  let password = m[2];
+  try {
+    password = decodeURIComponent(password);
+  } catch {}
+  return { user: decodeURIComponent(m[1]), password, host: m[3], port: Number(m[4] || 5432), database: m[5] || "postgres" };
+}
+
 async function main() {
   if (!url) {
     await report("no database URL");
@@ -29,7 +40,7 @@ async function main() {
   }
   const { default: pg } = await import("pg");
   // Supabase's pooler presents a certificate Node doesn't chain by default; the connection is still encrypted.
-  const client = new pg.Client({ connectionString: url.replace(/[?&]sslmode=[^&]*/, ""), ssl: { rejectUnauthorized: false } });
+  const client = new pg.Client({ ...parse(url), ssl: { rejectUnauthorized: false } });
   await client.connect();
   try {
     await client.query("create table if not exists public.schema_migrations (version text primary key, applied_at timestamptz not null default now())");
@@ -51,7 +62,8 @@ async function main() {
   }
 }
 
-main().catch(async (err) => {
+if (process.argv[1] && process.argv[1].endsWith("migrate.mjs")) main().catch(async (err) => {
   console.log("migrate: skipped after error:", err.message);
-  await report("error", `${err.code || ""} ${err.message}`);
+  const host = url ? parse(url).host || "unparsed" : "";
+  await report("error", `${err.code || ""} ${err.message} (host ${host})`);
 });
