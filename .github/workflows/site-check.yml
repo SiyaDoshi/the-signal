@@ -1,0 +1,33 @@
+name: Site check
+# Smoke test of the public site: the latest edition, its audio, run log and archive.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Publish The Signal"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: ${{ vars.PUBLIC_SITE_URL || 'https://the-signal-teal.vercel.app' }}
+    steps:
+      - name: Pages respond and show the edition
+        run: |
+          set -u
+          fail=0
+          check() {  # path, text that must appear
+            body=$(curl -fsSL --max-time 60 "$SITE$1") || { echo "FAIL $1 did not load"; fail=1; return; }
+            if [ -n "$2" ] && ! grep -q "$2" <<<"$body"; then echo "FAIL $1 is missing: $2"; fail=1; else echo "ok   $1"; fi
+          }
+          check / "The essentials"
+          check / "<audio"
+          check /archive "edition/daily-"
+          check /about ""
+          check /subscribe "interests"
+          check /rss.xml "<rss"
+          id=$(curl -fsSL "$SITE/archive" | grep -o 'edition/daily-[0-9-]*' | head -1 | cut -d/ -f2)
+          [ -n "$id" ] && check "/edition/$id/how" "Every shortlisted event"
+          exit $fail
