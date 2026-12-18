@@ -98,9 +98,10 @@ class Store:
     def backfill(self) -> int:
         """Copy editions kept in Storage (before the migration) into the new columns."""
         try:
-            rows = self.select("editions", select="id", sections="is.null", demo="eq.false", limit=60)
+            rows = self.select("editions", select="id,sections", demo="eq.false", order="date.desc", limit=60)
         except httpx.HTTPStatusError:
             return 0  # not migrated yet
+        rows = [r for r in rows if not r.get("sections")]
         moved = 0
         for row in rows:
             data = self.sidecar(row["id"])
