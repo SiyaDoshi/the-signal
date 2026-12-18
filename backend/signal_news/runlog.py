@@ -72,5 +72,4 @@ def to_job_summary(text: str):
     if path:
         with open(path, "a", encoding="utf-8") as f:
             f.write(text + "\n")
-    else:
-        print(text)
+    print(text, flush=True)  # also in the job log, which the API can read

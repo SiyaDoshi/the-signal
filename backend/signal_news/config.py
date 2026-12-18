@@ -19,14 +19,14 @@ class Settings:
     gemini_key: str = field(default_factory=lambda: env("GEMINI_API_KEY"))
     embedding_model: str = field(default_factory=lambda: env("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"))
     # Each agent has an ordered list of models. The next one is tried when a model
-    # is unavailable (404) so a renamed model never stops the whole edition.
-    scout_models: tuple[str, ...] = field(default_factory=lambda: env_list("SCOUT_MODELS", "llama-3.1-8b-instant,openai/gpt-oss-20b"))
-    editor_models: tuple[str, ...] = field(default_factory=lambda: env_list("EDITOR_MODELS", "openai/gpt-oss-120b,llama-3.3-70b-versatile"))
-    reporter_models: tuple[str, ...] = field(default_factory=lambda: env_list("REPORTER_MODELS", "openai/gpt-oss-120b,llama-3.3-70b-versatile"))
+    # is unavailable or out of quota. Models Groq doesn't list are skipped at start-up.
+    scout_models: tuple[str, ...] = field(default_factory=lambda: env_list("SCOUT_MODELS", "openai/gpt-oss-20b,meta-llama/llama-4-scout-17b-16e-instruct"))
+    editor_models: tuple[str, ...] = field(default_factory=lambda: env_list("EDITOR_MODELS", "openai/gpt-oss-120b,meta-llama/llama-4-maverick-17b-128e-instruct"))
+    reporter_models: tuple[str, ...] = field(default_factory=lambda: env_list("REPORTER_MODELS", "openai/gpt-oss-120b,meta-llama/llama-4-maverick-17b-128e-instruct"))
     # A different model family from the writer, so the checker doesn't share its blind spots.
-    checker_models: tuple[str, ...] = field(default_factory=lambda: env_list("CHECKER_MODELS", "llama-3.3-70b-versatile,qwen/qwen3.8-27b,openai/gpt-oss-20b"))
-    producer_models: tuple[str, ...] = field(default_factory=lambda: env_list("PRODUCER_MODELS", "openai/gpt-oss-20b,llama-3.3-70b-versatile"))
-    judge_models: tuple[str, ...] = field(default_factory=lambda: env_list("JUDGE_MODELS", "qwen/qwen3.8-27b,openai/gpt-oss-20b"))
+    checker_models: tuple[str, ...] = field(default_factory=lambda: env_list("CHECKER_MODELS", "qwen/qwen3.8-27b,meta-llama/llama-4-maverick-17b-128e-instruct,meta-llama/llama-4-scout-17b-16e-instruct,openai/gpt-oss-20b"))
+    producer_models: tuple[str, ...] = field(default_factory=lambda: env_list("PRODUCER_MODELS", "openai/gpt-oss-20b,meta-llama/llama-4-scout-17b-16e-instruct"))
+    judge_models: tuple[str, ...] = field(default_factory=lambda: env_list("JUDGE_MODELS", "qwen/qwen3.8-27b,meta-llama/llama-4-scout-17b-16e-instruct,openai/gpt-oss-20b"))
     tokens_per_minute: int = field(default_factory=lambda: int(env("GROQ_TOKENS_PER_MINUTE", "7000")))
     resend_key: str = field(default_factory=lambda: env("RESEND_API_KEY"))
     sender: str = field(default_factory=lambda: env("NEWSLETTER_FROM"))

@@ -57,6 +57,21 @@ class LLM:
         self.calls: list[dict] = []
         self._window: dict[str, deque] = {}
         self._dead_models: set[str] = set()
+        self._listed: set[str] | None = None
+
+    def _available(self, chain) -> list[str]:
+        """Drop models Groq no longer serves (it retires models often)."""
+        if self._listed is None:
+            try:
+                r = self.client.get(GROQ_URL.replace("chat/completions", "models"),
+                                    headers={"Authorization": f"Bearer {self.s.groq_key}"})
+                r.raise_for_status()
+                self._listed = {m["id"] for m in r.json()["data"]}
+                print("Groq models available:", ", ".join(sorted(self._listed)), flush=True)
+            except (httpx.HTTPError, KeyError, ValueError):
+                self._listed = set()
+        listed = [m for m in chain if not self._listed or m in self._listed]
+        return [m for m in listed if m not in self._dead_models]
 
     # ---- pacing -------------------------------------------------------------
     def _pace(self, model: str, tokens: int):
@@ -92,7 +107,7 @@ class LLM:
     def generate(self, role: str, task: str, data: dict, schema: type[BaseModel], max_tokens: int = 1800):
         if not self.s.groq_key:
             raise RuntimeError("Configure GROQ_API_KEY")
-        models = [m for m in getattr(self.s, f"{role}_models") if m not in self._dead_models]
+        models = self._available(getattr(self.s, f"{role}_models"))
         if not models:
             raise RuntimeError(f"No available model for {role}")
         prompt = (PREAMBLE + "\n\nTASK:\n" + task + "\n\nSCHEMA:\n" + json.dumps(schema.model_json_schema())
@@ -154,15 +169,19 @@ class LLM:
         for model in dict.fromkeys([self.s.embedding_model, "gemini-embedding-001"]):
             out: list[list[float]] = []
             try:
-                for i in range(0, len(texts), 50):
-                    chunk = texts[i:i + 50]
+                # Free tier counts each text as a request (about 100 a minute), so send
+                # 45 at a time, half a minute apart.
+                for i in range(0, len(texts), 45):
+                    if i:
+                        time.sleep(30)
+                    chunk = texts[i:i + 45]
                     r = self.client.post(f"{GEMINI_URL}/{model}:batchEmbedContents",
                                          headers={"x-goog-api-key": self.s.gemini_key},
                                          json={"requests": [{"model": f"models/{model}",
                                                              "content": {"parts": [{"text": t[:2000]}]},
                                                              "outputDimensionality": 384} for t in chunk]})
                     if r.status_code == 429:
-                        time.sleep(30)
+                        time.sleep(65)
                         r = self.client.post(r.request.url, headers=r.request.headers, content=r.request.content)
                     r.raise_for_status()
                     out.extend(e["values"] for e in r.json()["embeddings"])
