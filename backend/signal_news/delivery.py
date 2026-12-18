@@ -64,12 +64,45 @@ def deliver(kind: str):
     print(f"Sent {sent} emails")
 
 
+def send_test(kind: str):
+    """One copy of the latest edition to the owner's RESEND_TEST_TO address only."""
+    import time
+    from dataclasses import replace
+    import httpx
+    s = Settings()
+    to = env("RESEND_TEST_TO")
+    if not (to and s.resend_key):
+        raise SystemExit("Set the RESEND_TEST_TO and RESEND_API_KEY secrets")
+    if not s.sender:  # without a verified domain Resend only sends to the account owner
+        s = replace(s, sender="The Signal <onboarding@resend.dev>")
+    store = Store(s)
+    edition, stories = load(store, kind)
+    if not edition:
+        raise SystemExit("No edition yet")
+    body, text = render_edition(edition, stories, s, preview=True)
+    title = edition.get("day_line") or edition["title"]
+    try:
+        email_id = send(s, to, f"[Test] The Signal: {title[:90]}", body, None, text)
+    except httpx.HTTPStatusError as exc:
+        raise SystemExit(f"Resend refused: {exc.response.status_code} {exc.response.text[:300].replace(to, '[owner]')}")
+    print("Sent test email", email_id)
+    for _ in range(6):
+        time.sleep(10)
+        r = httpx.get(f"https://api.resend.com/emails/{email_id}", headers={"Authorization": "Bearer " + s.resend_key})
+        event = r.json().get("last_event") if r.status_code == 200 else f"status {r.status_code}"
+        print("Delivery status:", event, flush=True)
+        if event in ("delivered", "bounced", "complained", "failed"):
+            break
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("job", choices=["daily", "weekly", "preview"])
+    p.add_argument("job", choices=["daily", "weekly", "preview", "test"])
     p.add_argument("kind", nargs="?", choices=["daily", "weekly"])
     a = p.parse_args()
-    if a.job == "preview":
+    if a.job == "test":
+        send_test(a.kind or "daily")
+    elif a.job == "preview":
         s = Settings()
         publish_preview(Store(s), s, a.kind or "daily")
     else:
