@@ -24,7 +24,7 @@ class Settings:
     editor_models: tuple[str, ...] = field(default_factory=lambda: env_list("EDITOR_MODELS", "openai/gpt-oss-120b,llama-3.3-70b-versatile"))
     reporter_models: tuple[str, ...] = field(default_factory=lambda: env_list("REPORTER_MODELS", "openai/gpt-oss-120b,llama-3.3-70b-versatile"))
     # A different model family from the writer, so the checker doesn't share its blind spots.
-    checker_models: tuple[str, ...] = field(default_factory=lambda: env_list("CHECKER_MODELS", "llama-3.3-70b-versatile,qwen/qwen3.8-27b"))
+    checker_models: tuple[str, ...] = field(default_factory=lambda: env_list("CHECKER_MODELS", "llama-3.3-70b-versatile,qwen/qwen3.8-27b,openai/gpt-oss-20b"))
     producer_models: tuple[str, ...] = field(default_factory=lambda: env_list("PRODUCER_MODELS", "openai/gpt-oss-20b,llama-3.3-70b-versatile"))
     judge_models: tuple[str, ...] = field(default_factory=lambda: env_list("JUDGE_MODELS", "qwen/qwen3.8-27b,openai/gpt-oss-20b"))
     tokens_per_minute: int = field(default_factory=lambda: int(env("GROQ_TOKENS_PER_MINUTE", "7000")))

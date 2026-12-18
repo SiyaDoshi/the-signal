@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -182,3 +183,37 @@ def test_quota_exhaustion_stops_instead_of_paying():
     assert quota_exhausted(QuotaExhausted("spent"))
     response = SimpleNamespace(status_code=429, headers={"retry-after": "3600"})
     assert quota_exhausted(SimpleNamespace(response=response))
+
+
+def test_model_chain_falls_through_bad_output_and_spent_quota():
+    import httpx
+    from pydantic import BaseModel
+    from signal_news.llm import LLM, QuotaExhausted
+
+    class Out(BaseModel):
+        ok: bool
+
+    seen = []
+
+    def handler(request):
+        model = json.loads(request.content)["model"]
+        seen.append(model)
+        if model == "a":  # spent for the day
+            return httpx.Response(429, headers={"retry-after": "3600"}, json={"error": {"code": "rate_limit_exceeded"}})
+        if model == "b":  # invalid JSON from the model is not a missing model
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed", "message": "model output"}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}], "usage": {}})
+
+    from dataclasses import replace
+    settings = replace(Settings(), groq_key="k", checker_models=["a", "b", "c"])
+    llm = LLM(settings, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert llm.generate("checker", "t", {}, Out).ok
+    assert seen == ["a", "b", "b", "c"] and llm._dead_models == {"a"}
+
+    llm.s = replace(settings, checker_models=["a"])
+    try:
+        llm.generate("checker", "t", {}, Out)
+    except (QuotaExhausted, RuntimeError):
+        pass
+    else:
+        raise AssertionError("expected failure")

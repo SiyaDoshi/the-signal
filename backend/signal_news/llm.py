@@ -1,7 +1,7 @@
 """Model access for the agents: Groq for generation, Gemini for embeddings.
 
-Free tiers only. Each agent role has an ordered list of models; a missing model (404)
-moves to the next one, but a spent daily quota stops the run instead of paying.
+Free tiers only. Each agent role has an ordered list of models; a missing model, bad output or a spent
+quota moves to the next one. When every model is spent the run stops instead of paying.
 Calls are paced to stay under the per-minute token limit and every call is recorded
 so the run log and the evaluation can report cost.
 """
@@ -36,6 +36,14 @@ def quota_exhausted(error) -> bool:
         return float(response.headers.get("retry-after", "0")) > 65
     except ValueError:
         return False
+
+
+def error_code(response) -> str:
+    try:
+        error = response.json().get("error", {})
+        return str(error.get("code") or error.get("type") or "")
+    except ValueError:
+        return ""
 
 
 def estimate_tokens(text: str) -> int:
@@ -101,12 +109,26 @@ class LLM:
                 started = time.monotonic()
                 try:
                     r = self._post(body)
+                except QuotaExhausted as exc:
+                    # This model's allowance is spent; others have their own allowance.
+                    print(f"Quota reached on {model}; trying the next model", flush=True)
+                    self._dead_models.add(model)
+                    last_error = exc
+                    break
                 except httpx.HTTPStatusError as exc:
-                    if exc.response.status_code in (400, 404) and "model" in exc.response.text.lower():
-                        print(f"Model unavailable: {model}; trying the next one", flush=True)
+                    status, text = exc.response.status_code, exc.response.text[:300]
+                    code = error_code(exc.response)
+                    if status == 404 or code in ("model_not_found", "model_decommissioned"):
+                        print(f"Model unavailable: {model} ({status} {code}); trying the next one", flush=True)
                         self._dead_models.add(model)
                         last_error = exc
                         break
+                    if status in (400, 413, 422) or status >= 500:
+                        # Bad JSON from the model, an oversized request or a server error:
+                        # retry once, then move to the next model.
+                        print(f"{model} returned {status} {code or ''}: {text[:160]}", flush=True)
+                        last_error = exc
+                        continue
                     raise
                 payload = r.json()
                 usage = payload.get("usage", {})
@@ -120,8 +142,8 @@ class LLM:
                     messages = messages + [{"role": "assistant", "content": raw[:4000]},
                                            {"role": "user", "content": "That JSON did not match the schema: "
                                             + str(exc)[:800] + ". Return corrected JSON only."}]
-            else:
-                continue
+        if isinstance(last_error, QuotaExhausted):
+            raise QuotaExhausted(f"Free quota exhausted for every {role} model") from last_error
         raise RuntimeError(f"{role} failed: {type(last_error).__name__}") from last_error
 
     # ---- embeddings -------------------------------------------------------------
@@ -129,20 +151,31 @@ class LLM:
         """384-dimension embeddings, or None when Gemini isn't configured or fails."""
         if not self.s.gemini_key or not texts:
             return None
-        model = self.s.embedding_model
-        out: list[list[float]] = []
-        try:
-            for i in range(0, len(texts), 100):
-                chunk = texts[i:i + 100]
-                r = self.client.post(f"{GEMINI_URL}/{model}:batchEmbedContents", headers={"x-goog-api-key": self.s.gemini_key},
-                                     json={"requests": [{"model": f"models/{model}", "content": {"parts": [{"text": t[:2000]}]},
-                                                         "outputDimensionality": 384} for t in chunk]})
-                r.raise_for_status()
-                out.extend(e["values"] for e in r.json()["embeddings"])
-        except (httpx.HTTPError, KeyError) as exc:
-            print("Embeddings unavailable:", type(exc).__name__, flush=True)
-            return None
-        return out if all(len(v) == 384 for v in out) else None
+        for model in dict.fromkeys([self.s.embedding_model, "gemini-embedding-001"]):
+            out: list[list[float]] = []
+            try:
+                for i in range(0, len(texts), 50):
+                    chunk = texts[i:i + 50]
+                    r = self.client.post(f"{GEMINI_URL}/{model}:batchEmbedContents",
+                                         headers={"x-goog-api-key": self.s.gemini_key},
+                                         json={"requests": [{"model": f"models/{model}",
+                                                             "content": {"parts": [{"text": t[:2000]}]},
+                                                             "outputDimensionality": 384} for t in chunk]})
+                    if r.status_code == 429:
+                        time.sleep(30)
+                        r = self.client.post(r.request.url, headers=r.request.headers, content=r.request.content)
+                    r.raise_for_status()
+                    out.extend(e["values"] for e in r.json()["embeddings"])
+            except httpx.HTTPStatusError as exc:
+                body = exc.response.text[:200].replace(self.s.gemini_key, "***")
+                print(f"Embeddings unavailable on {model}: {exc.response.status_code} {body}", flush=True)
+                continue
+            except (httpx.HTTPError, KeyError) as exc:
+                print(f"Embeddings unavailable on {model}: {type(exc).__name__}", flush=True)
+                continue
+            if all(len(v) == 384 for v in out):
+                return out
+        return None
 
     def embed(self, text: str) -> list[float] | None:
         result = self.embed_many([text])

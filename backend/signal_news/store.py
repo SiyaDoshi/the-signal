@@ -3,6 +3,7 @@
 Stored: compact story records, edition membership, logs, subscriber preferences.
 Never stored: article text, raw feed dumps, images.
 """
+import json
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -30,6 +31,7 @@ class Store:
             self.headers["Authorization"] = "Bearer " + settings.service_key
         self.client = client or httpx.Client(timeout=30)
         self.legacy = False  # True when the new columns aren't migrated yet
+        self._full_stories: dict[str, dict] = {}
 
     # ---- REST basics --------------------------------------------------------------
     def call(self, method, path, params=None, data=None, prefer=None):
@@ -64,10 +66,46 @@ class Store:
             data["embedding"] = vector
         if self.legacy and data["category"] not in LEGACY_CATEGORIES:
             data["category"] = "Business"
+        self._full_stories[story.id] = story.model_dump(mode="json")
         self._upsert_compatible("stories", data, LEGACY_STORY | {"embedding"}, "id", ignore=False)
 
     def save_edition(self, edition: Edition):
-        self._upsert_compatible("editions", edition.model_dump(mode="json"), LEGACY_EDITION, "id", ignore=False)
+        data = edition.model_dump(mode="json")
+        self._upsert_compatible("editions", data, LEGACY_EDITION, "id", ignore=False)
+        if self.legacy:
+            # Until the migration runs, keep the fields the old table can't hold in a small JSON
+            # file beside the edition, so the site, audio and email still get the full edition.
+            stories = {i: self._full_stories[i] for i in edition.story_ids if i in self._full_stories}
+            self.save_sidecar({**data, "stories": stories})
+
+    # ---- sidecar for an unmigrated database ---------------------------------------------
+    def save_sidecar(self, data: dict):
+        self.ensure_bucket()
+        self.upload(f"editions/{data['id']}.json", json.dumps(data, default=str).encode(), "application/json",
+                    cache="no-cache")
+
+    def sidecar(self, id: str) -> dict | None:
+        r = self.client.get(f"{self.base}/storage/v1/object/public-assets/editions/{id}.json", headers=self.headers)
+        return r.json() if r.status_code == 200 else None
+
+    def _with_sidecar(self, row):
+        if row is None or "sections" in row:
+            return row
+        extra = self.sidecar(row["id"]) or {}
+        self._full_stories.update(extra.pop("stories", {}) or {})
+        return {**extra, **{k: v for k, v in row.items() if v is not None}, "sections": extra.get("sections") or {}}
+
+    def update_sections(self, edition: dict, sections: dict):
+        """Write edition.sections, to the column or (before the migration) to the sidecar."""
+        try:
+            self.call("PATCH", "editions", params={"id": "eq." + edition["id"]}, data={"sections": sections})
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 400:
+                raise
+            data = self.sidecar(edition["id"]) or {k: v for k, v in edition.items()}
+            data["sections"] = sections
+            data.setdefault("stories", {i: self._full_stories[i] for i in edition["story_ids"] if i in self._full_stories})
+            self.save_sidecar(data)
 
     def _story_select(self):
         return STORY_FIELDS if not self.legacy else ",".join(sorted(LEGACY_STORY))
@@ -81,7 +119,7 @@ class Store:
         except httpx.HTTPStatusError:
             self.legacy = True
             rows = self.select("stories", select=self._story_select(), id="in.(" + ",".join(valid) + ")", limit=len(valid))
-        indexed = {r["id"]: r for r in rows}
+        indexed = {r["id"]: {**r, **self._full_stories.get(r["id"], {})} for r in rows}
         return [indexed[i] for i in valid if i in indexed]
 
     def recent(self, days=30, limit=200):
@@ -95,10 +133,11 @@ class Store:
                                order="published_at.desc", limit=limit, demo="eq.false")
 
     def edition(self, id):
-        return next(iter(self.select("editions", id="eq." + id, limit=1)), None)
+        return self._with_sidecar(next(iter(self.select("editions", id="eq." + id, limit=1)), None))
 
     def latest(self, kind):
-        return next(iter(self.select("editions", kind="eq." + kind, demo="eq.false", order="date.desc", limit=1)), None)
+        return self._with_sidecar(next(iter(self.select("editions", kind="eq." + kind, demo="eq.false",
+                                                        order="date.desc", limit=1)), None))
 
     def published_daily_stories(self, days=7):
         start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).isoformat()
@@ -158,10 +197,10 @@ class Store:
         if r.status_code not in (200, 201, 400, 409):
             r.raise_for_status()
 
-    def upload(self, path: str, content: bytes, content_type: str, bucket="public-assets") -> str:
+    def upload(self, path: str, content: bytes, content_type: str, bucket="public-assets", cache="max-age=86400") -> str:
         r = self.client.post(f"{self.base}/storage/v1/object/{bucket}/{path}", content=content,
                              headers={**self.headers, "Content-Type": content_type, "x-upsert": "true",
-                                      "Cache-Control": "max-age=86400"})
+                                      "Cache-Control": cache})
         r.raise_for_status()
         return f"{self.base}/storage/v1/object/public/{bucket}/{path}"
 

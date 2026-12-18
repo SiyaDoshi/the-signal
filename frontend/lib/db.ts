@@ -46,11 +46,36 @@ export async function storiesByIds(ids: string[]): Promise<Story[]> {
   return valid.map((id) => byId.get(id)).filter(Boolean) as Story[];
 }
 
+type Sidecar = Partial<Edition> & { stories?: Record<string, Story> };
+
+/** Before the database migration runs, the pipeline keeps the newer edition fields in a JSON file. */
+async function sidecar(id: string): Promise<Sidecar | null> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/public-assets/editions/${id}.json`, {
+      next: { revalidate: 300 },
+    });
+    return res.ok ? ((await res.json()) as Sidecar) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function brief(edition: Edition | undefined): Promise<Brief | null> {
+  if (!edition) return null;
+  const stories = await storiesByIds(edition.story_ids);
+  if (edition.sections !== undefined) return { edition, stories };
+  const extra = await sidecar(edition.id);
+  if (!extra) return { edition, stories };
+  const { stories: full = {}, ...fields } = extra;
+  const merged = { ...fields, ...Object.fromEntries(Object.entries(edition).filter(([, v]) => v != null)) } as Edition;
+  return { edition: merged, stories: stories.map((s) => ({ ...s, ...(full[s.id] || {}) })) };
+}
+
 export async function latest(kind: "daily" | "weekly"): Promise<Brief | null> {
   if (mode === "demo") return demoBrief(kind);
   if (mode === "legacy") return legacy<Brief>(`/editions/latest?kind=${kind}`);
   const [edition] = await rest<Edition[]>(`editions?kind=eq.${kind}&demo=eq.false&order=date.desc&limit=1`);
-  return edition ? { edition, stories: await storiesByIds(edition.story_ids) } : null;
+  return brief(edition);
 }
 
 export async function editionById(id: string): Promise<Brief | null> {
@@ -58,13 +83,18 @@ export async function editionById(id: string): Promise<Brief | null> {
   if (mode === "demo") return null;
   if (mode === "legacy") return legacy<Brief>(`/editions/${id}`);
   const [edition] = await rest<Edition[]>(`editions?id=eq.${id}&demo=eq.false&limit=1`);
-  return edition ? { edition, stories: await storiesByIds(edition.story_ids) } : null;
+  return brief(edition);
 }
 
 export async function archive(): Promise<Edition[]> {
   if (mode === "demo") return [demoBrief("daily").edition];
   if (mode === "legacy") return (await legacy<Edition[]>("/editions")) || [];
-  return rest<Edition[]>("editions?select=id,kind,date,title,day_line,story_ids,demo&demo=eq.false&order=date.desc&limit=400");
+  const query = "&demo=eq.false&order=date.desc&limit=400";
+  try {
+    return await rest<Edition[]>("editions?select=id,kind,date,title,day_line,story_ids,demo" + query);
+  } catch {
+    return rest<Edition[]>("editions?select=id,kind,date,title,story_ids,demo" + query);
+  }
 }
 
 export async function story(id: string): Promise<Story | null> {

@@ -69,7 +69,7 @@ def narrate(kind: str, settings: Settings):
     chapters = [{"start": t, "story_id": seg.get("story_id"), "title": title(i, seg)}
                 for i, (t, seg) in enumerate(zip(starts, script))]
     sections["audio"] = {"url": url, "duration": duration, "chapters": chapters, "voice": settings.voice}
-    store.call("PATCH", "editions", params={"id": "eq." + edition["id"]}, data={"sections": sections})
+    store.update_sections(edition, sections)
     store.prune_audio()
     print(f"Narrated {edition['id']}: {duration // 60} min {duration % 60} s, {len(chapters)} chapters")
 
