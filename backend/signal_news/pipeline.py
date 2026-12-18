@@ -166,7 +166,7 @@ def weekly(settings: Settings, store: Store, llm: LLM, force=False):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("job", choices=["observe", "daily", "weekly"])
+    p.add_argument("job", choices=["observe", "daily", "weekly", "backfill"])
     p.add_argument("--force", action="store_true", help="Rebuild an edition that already exists today")
     p.add_argument("--dry-run", action="store_true", help="No database writes")
     p.add_argument("--evaluate", action="store_true", help="Also run the single-model comparison on the same events")
@@ -174,7 +174,9 @@ def main():
     settings = Settings()
     store = None if a.dry_run else Store(settings)
     llm = LLM(settings)
-    if a.job == "observe":
+    if a.job == "backfill":
+        print(f"{store.backfill() if store else 0} editions moved into the database")
+    elif a.job == "observe":
         observe(store)
     elif a.job == "daily":
         daily(settings, store, llm, force=a.force, evaluate=a.evaluate)

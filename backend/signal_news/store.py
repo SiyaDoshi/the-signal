@@ -89,11 +89,32 @@ class Store:
         return r.json() if r.status_code == 200 else None
 
     def _with_sidecar(self, row):
-        if row is None or "sections" in row:
+        if row is None or row.get("sections"):
             return row
         extra = self.sidecar(row["id"]) or {}
         self._full_stories.update(extra.pop("stories", {}) or {})
         return {**extra, **{k: v for k, v in row.items() if v is not None}, "sections": extra.get("sections") or {}}
+
+    def backfill(self) -> int:
+        """Copy editions kept in Storage (before the migration) into the new columns."""
+        try:
+            rows = self.select("editions", select="id", sections="is.null", demo="eq.false", limit=60)
+        except httpx.HTTPStatusError:
+            return 0  # not migrated yet
+        moved = 0
+        for row in rows:
+            data = self.sidecar(row["id"])
+            if not data:
+                continue
+            stories = data.pop("stories", {}) or {}
+            for sid, story in stories.items():
+                self.call("PATCH", "stories", params={"id": "eq." + sid},
+                          data={k: v for k, v in story.items() if k != "id"})
+            self.call("PATCH", "editions", params={"id": "eq." + row["id"]},
+                      data={k: v for k, v in data.items() if k != "id"})
+            moved += 1
+            print(f"Backfilled {row['id']} ({len(stories)} stories)", flush=True)
+        return moved
 
     def update_sections(self, edition: dict, sections: dict):
         """Write edition.sections, to the column or (before the migration) to the sidecar."""

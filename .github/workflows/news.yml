@@ -9,7 +9,7 @@ on:
       job:
         description: What to run
         type: choice
-        options: [daily, weekly, observe]
+        options: [daily, weekly, observe, backfill]
         default: daily
       force:
         description: Rebuild today's edition if it already exists
@@ -68,12 +68,12 @@ jobs:
           if [ "$JOB" = "daily" ] && [ "${{ inputs.evaluate }}" != "false" ]; then ARGS="$ARGS --evaluate"; fi
           python -m signal_news.pipeline "$JOB" $ARGS
       - name: Publish the email preview
-        if: needs.pick.outputs.job != 'observe'
+        if: needs.pick.outputs.job == 'daily' || needs.pick.outputs.job == 'weekly'
         run: python -m signal_news.delivery preview "${{ needs.pick.outputs.job }}"
 
   audio:
     needs: [pick, edition]
-    if: needs.pick.outputs.job != 'observe'
+    if: needs.pick.outputs.job == 'daily' || needs.pick.outputs.job == 'weekly'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -93,7 +93,7 @@ jobs:
 
   deliver:
     needs: [pick, edition]
-    if: needs.pick.outputs.job != 'observe' && vars.ENABLE_EMAIL_DELIVERY == 'true'
+    if: (needs.pick.outputs.job == 'daily' || needs.pick.outputs.job == 'weekly') && vars.ENABLE_EMAIL_DELIVERY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

@@ -63,7 +63,7 @@ async function sidecar(id: string): Promise<Sidecar | null> {
 async function brief(edition: Edition | undefined): Promise<Brief | null> {
   if (!edition) return null;
   const stories = await storiesByIds(edition.story_ids);
-  if (edition.sections !== undefined) return { edition, stories };
+  if (edition.sections) return { edition, stories };
   const extra = await sidecar(edition.id);
   if (!extra) return { edition, stories };
   const { stories: full = {}, ...fields } = extra;
