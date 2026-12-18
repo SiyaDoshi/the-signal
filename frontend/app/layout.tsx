@@ -1,5 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Inter, Newsreader } from "next/font/google";
+import { SITE } from "../lib/options";
 import "./globals.css";
-export const metadata:Metadata={title:"The Signal — A clearer view of technology",description:"A thoughtful briefing on what's happening across the technology industry."};
-export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body><header className="nav"><div className="nav-inner"><Link className="wordmark" href="/">The Signal<span>.</span></Link><nav aria-label="Main navigation"><Link href="/?edition=daily">Daily</Link><Link href="/?edition=weekly">Weekly</Link><Link href="/archive">Archive</Link></nav><Link className="nav-sub" href="/subscribe">Subscribe <span aria-hidden="true">↗</span></Link></div></header>{children}<footer><Link className="wordmark" href="/">The Signal<span>.</span></Link><p>A clearer view of technology.</p><Link href="/subscribe">Newsletter preferences</Link></footer></body></html>}
+
+const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", style: ["normal", "italic"] });
+const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  title: { default: "The Signal — the tech news that matters, explained", template: "%s · The Signal" },
+  description: "A calm daily and weekly briefing for people who work in technology: what happened, why it matters, and who it affects. Every story cited.",
+  alternates: { types: { "application/rss+xml": "/rss.xml" } },
+  openGraph: { siteName: "The Signal", type: "website" },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
+      <body>
+        <header className="nav">
+          <div className="nav-inner">
+            <Link className="wordmark" href="/">The Signal<span>.</span></Link>
+            <nav aria-label="Main">
+              <Link className="hide-sm" href="/">Today</Link>
+              <Link href="/?edition=weekly">Weekly</Link>
+              <Link href="/archive">Archive</Link>
+              <Link className="hide-sm" href="/about">How it works</Link>
+            </nav>
+            <Link className="button filled" href="/subscribe">Subscribe</Link>
+          </div>
+        </header>
+        {children}
+        <footer className="site">
+          <div>The Signal — the tech news that matters, explained. Every story links its sources.</div>
+          <nav>
+            <Link href="/archive">Archive</Link>
+            <Link href="/about">How it works</Link>
+            <Link href="/subscribe">Subscribe</Link>
+            <a href="/rss.xml">RSS</a>
+          </nav>
+        </footer>
+      </body>
+    </html>
+  );
+}

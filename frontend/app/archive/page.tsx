@@ -1,4 +1,50 @@
-import Link from "next/link";import {getArchive} from "../../lib/data";
-export const dynamic="force-dynamic";
-export const maxDuration=60;
-export default async function Archive(){const editions=await getArchive();return <main className="shell narrow"><p className="eyebrow">The archive</p><h1 className="page-title">Past editions.</h1><p className="intro">Catch up on earlier developments.</p>{!editions?.length?<p>No editions published yet.</p>:<div className="brief-list">{editions.map(e=><article key={e.id}><div><p className="eyebrow">{e.demo?"Illustrative preview":e.date}</p><h3>{e.title}</h3><p>{e.story_ids.length} stories</p></div><Link className="read" href={e.demo?"/?edition="+e.kind:"/edition/"+e.id}>Read edition →</Link></article>)}</div>}</main>}
+import Link from "next/link";
+import { archive } from "../../lib/db";
+
+export const revalidate = 600;
+export const metadata = { title: "Archive", description: "Every edition of The Signal." };
+
+export default async function Archive({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  const { kind } = await searchParams;
+  const all = await archive();
+  const list = all.filter((e) => !kind || e.kind === kind);
+  const months = new Map<string, typeof list>();
+  for (const e of list) {
+    const key = new Date(e.date + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    months.set(key, [...(months.get(key) || []), e]);
+  }
+  return (
+    <main className="page">
+      <section className="masthead">
+        <div className="eyebrow">Archive</div>
+        <h1>Every edition<span>.</span></h1>
+        <div className="edition-meta">
+          <span>{list.length} editions</span>
+          <span className="switch">
+            <Link aria-current={!kind ? "page" : undefined} href="/archive">All</Link>
+            <Link aria-current={kind === "daily" ? "page" : undefined} href="/archive?kind=daily">Daily</Link>
+            <Link aria-current={kind === "weekly" ? "page" : undefined} href="/archive?kind=weekly">Weekly</Link>
+          </span>
+        </div>
+      </section>
+      {[...months].map(([month, editions]) => (
+        <section className="month" key={month}>
+          <h2>{month}</h2>
+          <ul className="archive-list">
+            {editions.map((e) => (
+              <li key={e.id}>
+                <Link href={e.demo ? "/" : `/edition/${e.id}`}>
+                  <span>
+                    <time>{new Date(e.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</time>
+                    <div className="kind">{e.kind}</div>
+                  </span>
+                  <span className="line">{e.day_line || `${e.title}: ${e.story_ids.length} stories`}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </main>
+  );
+}
