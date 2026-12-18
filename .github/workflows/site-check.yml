@@ -31,3 +31,14 @@ jobs:
           id=$(curl -fsSL "$SITE/archive" | grep -o 'edition/daily-[0-9-]*' | head -1 | cut -d/ -f2)
           [ -n "$id" ] && check "/edition/$id/how" "Every shortlisted event"
           exit $fail
+      - name: Diagnose
+        if: failure()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          id=$(curl -fsSL "$SITE/archive" | grep -o 'edition/daily-[0-9-]*' | head -1 | cut -d/ -f2)
+          echo "edition: $id"
+          echo "sidecar: $(curl -s -o /tmp/s.json -w '%{http_code} %{size_download}' "$SUPABASE_URL/storage/v1/object/public/public-assets/editions/$id.json")"
+          python3 -c "import json;d=json.load(open('/tmp/s.json'));print(sorted(d)[:20]);print('audio' in d.get('sections',{}), len(d.get('log',{}).get('candidates',[])))" || head -c 300 /tmp/s.json
+          curl -fsSL "$SITE/edition/$id/how" | grep -o 'class="day-line">[^<]*' | head -2
+          curl -sI "$SITE/" | grep -iE "x-vercel-cache|age|cache-control"
