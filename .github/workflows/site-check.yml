@@ -28,6 +28,7 @@ jobs:
           check /about ""
           check /subscribe "interests"
           check /rss.xml "<rss"
+          echo "settings: $(curl -fsSL "$SITE/api/health")"
           id=$(curl -fsSL "$SITE/archive" | grep -o 'edition/daily-[0-9-]*' | head -1 | cut -d/ -f2)
           [ -n "$id" ] && check "/edition/$id/how" "Every shortlisted event"
           exit $fail
