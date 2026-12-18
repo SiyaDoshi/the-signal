@@ -10,7 +10,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     env:
       SITE: ${{ vars.PUBLIC_SITE_URL || 'https://the-signal-teal.vercel.app' }}
     steps:
@@ -18,9 +18,15 @@ jobs:
         run: |
           set -u
           fail=0
+          # Pages are cached for up to 5 minutes, so a fresh edition can take that long to
+          # appear: retry a few times before calling it a failure.
           check() {  # path, text that must appear
-            body=$(curl -fsSL --max-time 60 "$SITE$1") || { echo "FAIL $1 did not load"; fail=1; return; }
-            if [ -n "$2" ] && ! grep -q "$2" <<<"$body"; then echo "FAIL $1 is missing: $2"; fail=1; else echo "ok   $1"; fi
+            for attempt in 1 2 3 4; do
+              body=$(curl -fsSL --max-time 60 "$SITE$1" || true)
+              if [ -n "$body" ] && { [ -z "$2" ] || grep -q "$2" <<<"$body"; }; then echo "ok   $1"; return; fi
+              [ $attempt -lt 4 ] && sleep 120
+            done
+            echo "FAIL $1 is missing: ${2:-the page}"; fail=1
           }
           check / "The essentials"
           check / "<audio"
