@@ -1,13 +1,16 @@
-# Data and storage
+# Database
 
-Run supabase/migrations/001_initial.sql on the new project. It enables pgvector and RLS; all public-schema tables are inaccessible to anon/authenticated roles unless explicitly changed. The server secret key bypasses RLS and must stay on trusted servers.
+Migrations live in `supabase/migrations/` and are applied automatically by `frontend/scripts/migrate.mjs` during the Vercel build (using the Postgres URL from the Vercel–Supabase integration or `SUPABASE_DB_URL`), or by the "Apply database migrations" workflow. Applied versions are recorded in `schema_migrations`. The pipeline and website keep working on the old columns if a migration hasn't run yet.
 
-| Table | Contents |
-|---|---|
-| stories | Approved summaries, detail, fact-level source IDs, source links/title/publisher/date, score, category, optional 384D embedding |
-| editions | Unique dated daily/weekly editions; ordered story IDs instead of duplicated article text |
-| subscribers | Email, frequency, categories, confirmation state, hashed token |
-| deliveries | Edition/email key and sent time; prevents repeated newsletter delivery |
-| seen_sources | SHA256-derived source identifiers; expire after 45 days |
+| Table | Contents | Retention |
+|---|---|---|
+| stories | headline, summary (what happened), significance (why it matters), detail (background), who_affects, trust, interests, event_id, cited claims, source links, 384-d embedding | kept (archive) |
+| editions | kind, date, ordered story_ids, sections (essentials, work, noticed, trend, audio, audio_script), day_line, career_signal, log (run log + evaluation) | kept |
+| subscribers | email, role, field, interests, frequency (daily/weekly/both), confirmed, waitlist, token_hash | until unsubscribe |
+| deliveries | edition + email, prevents double sends | kept |
+| seen_sources | hashes of articles already used in a story | 45 days |
+| observed_items | first-seen time per article (momentum) | 4 days |
+| feedback | edition, hashed voter, useful yes/no | kept |
+| ask_usage | daily count of story questions (cap 300/day) | small |
 
-Raw article excerpts live only in memory during the batch. No permanent RSS dumps, model prompts, full original articles, or images. Metadata is small, but actual database size (including indexes and vector data) must be monitored; do not claim an exact capacity. Initially retain approved story history and editions, and prune seen-source IDs during live runs. Future retention rules should preserve edition references and consent records. Do not delete user data without explicit retention rules.
+Never stored: article text, raw feeds, images, prompts. Storage bucket `public-assets`: `audio/<edition>.mp3` (pruned after 30 days) and `email/<kind>-latest.html`.

@@ -1,19 +1,13 @@
-# Editorial agents
+# Agents
 
-| Agent | File | Input | Output |
-|---|---|---|---|
-| Curation | agents/curation.py | candidate events + evidence snippets | Ranked selection, category, importance, depth |
-| Research | agents/research.py | source excerpts, retrieved earlier stories, revision feedback | Claims, source IDs, gaps |
-| Verification | agents/verification.py | claims and actual supplied excerpts | Supported/reported/disputed/unverified claim status |
-| Writer | agents/writer.py | validated evidence and editorial choices | Headline, summary, significance, detail and citations |
-| Editor | agents/editor.py | draft and reviewed facts | Approval or actionable feedback |
+| Agent | Model (default) | When | Job | Why it is its own agent |
+|---|---|---|---|---|
+| Scout | llama-3.1-8b-instant | per edition, batches of 35 | Category, interests, event type, routine flag for every event | Cheap model sorts 100+ events so the big model's quota goes to judgment and writing |
+| Editor-in-chief | gpt-oss-120b | per edition (plan + final pass), weekly | Essential / For your work / Also noticed / skip with reasons; day line; order; weekly trend and career signal | Only role that sees the whole edition at once |
+| Reporter | gpt-oss-120b | per story | Reads 2–3 full articles transiently; writes headline, what happened, why it matters, who it affects, background, cited claims | Core writing from real evidence |
+| Fact-checker | llama-3.3-70b-versatile (different family) | per story | Checks each claim against the cited text; flags hype and disputes; one rewrite then hold | A different model catches what the writer misses |
+| Producer | gpt-oss-20b | per edition | Spoken script for the whole edition, one segment per story | Writing for the ear differs from writing for the page |
 
-Files are under backend/signal_news/agents. Every agent uses the replaceable LLM adapter (llm.py) and Pydantic output validation (models.py). News collection is code, not an agent. The curation agent does not claim a global objective importance score: impact, novelty, relevance, source quality and variety are editorial criteria.
+Code, not agents: collection, clustering, scoring, citation validation, word-length checks, trust labels (confirmed / reported by N / single / disputed), rendering, delivery.
 
-## How they collaborate
-The edition-level Curation Agent chooses unique event clusters, prioritizing major industry news over niche preprints, before costly per-story work. LangGraph runs Research -> Verification -> Writer -> Editor. Verification marks unsupported facts. Valid source-ID and basic readability checks are deterministic; invalid references or no evidence lead to rejection. Editor can send feedback back to Research, with at most two attempts total. Unapproved stories are skipped. Historical RAG results are background only; never cite them as proof of current claims.
-
-The weekly job independently chooses up to five existing published daily-edition story IDs, with publisher and research diversity guards; it does not rerun or duplicate the text. Trend synthesis and broader cross-source trend evaluation remain a follow-up.
-
-## Evaluation
-Run backend unit tests with a fake LLM. The bounded [evaluation harness](EVALUATION.md) compares single-pass and multi-agent story workflows on expected publish/hold behavior, simple content constraints, citation IDs, model calls and latency with three synthetic cases. Mock tests do not establish real-world news accuracy; a larger manually assessed benchmark is future work.
+Models are configurable via `SCOUT_MODELS`, `EDITOR_MODELS`, `REPORTER_MODELS`, `CHECKER_MODELS`, `PRODUCER_MODELS`, `JUDGE_MODELS` (comma-separated fallbacks).

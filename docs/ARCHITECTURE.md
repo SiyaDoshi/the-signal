@@ -1,36 +1,19 @@
-# System architecture
+# Architecture
 
-## Product flow
-Daily and weekly readers receive a concise digest spanning technology, AI, engineering, big tech, startups, security, research and business. Weekly editions independently select the biggest developments of the previous seven days. Major stories stay visible even when a subscriber prioritizes topics. Detailed stories and source links live on the web.
-
-```mermaid
-flowchart TD
-  A[Approved RSS sources] --> B[Python ingestion]
-  B --> C[Canonical URL deduplication and title clustering]
-  C --> D[Curation agent]
-  D --> E[Research agent]
-  F[(Supabase consolidated story history)] -->|RAG| E
-  E --> G[Verification agent]
-  G --> H[Writer agent]
-  H --> I[Editor agent]
-  I -->|Revision needed; max two passes| E
-  I -->|Approved| F
-  F --> J[Daily and weekly editions]
-  J --> K[FastAPI on Render]
-  K --> L[Next.js on Vercel]
-  J --> M[Resend delivery job]
-  N[GitHub Actions scheduler] --> B
+```
+GitHub Actions (cron)
+  observe (every 4h) ── collect ──> observed_items (first-seen times, 4-day retention)
+  daily / weekly ──> collect ─> cluster ─> score ─> LangGraph edition graph ─> Supabase
+                                               Scout → Editor-in-chief → [Reporter ⇄ Fact-checker] per story → final pass → Producer
+                     ├─ audio job: Kokoro TTS → MP3 → Supabase Storage (30 days) → edition.sections.audio
+                     ├─ email preview → Supabase Storage
+                     └─ delivery (only when ENABLE_EMAIL_DELIVERY=true)
+Vercel (Next.js) ── reads Supabase server-side ── editions, stories, archive, signup, preferences, Ask, RSS
 ```
 
-Research/verification/writing/editor nodes share LangGraph state. Curation operates across clusters before launching story-specific graphs, maximizing scarce calls and preventing weaker stories consuming quota. The weekly selector reuses curation against seven calendar days of published daily-edition membership, with deterministic research and publisher diversity guards. Embeddings are optional Gemini-generated 384-dimensional vectors; pgvector retrieval falls back to lexical overlap if unavailable. No knowledge graph, MCP or agent-to-agent network protocol is necessary.
-
-## Boundaries
-- GitHub Actions: collection and batch publication, no always-on worker.
-- Render: web API only, no cron or model processing while asleep.
-- Vercel: reader UI and server-only API proxy.
-- Supabase: archived stories, references, editions, preference/consent and delivery ledger.
-- Groq: agent generation; Gemini: embeddings or manually selected alternate generation.
-- Resend: verified-sender email only; opt-in confirmation and unsubscribe.
-
-## Operational constraints
-A public hobby repository uses standard scheduled runners, but schedules may delay. Free hosting can sleep. Live jobs, subscriber signup and email delivery are separate explicit switches. Source URLs and publisher claims are evidence, not independent verification. Source extraction is limited to RSS headlines/descriptions; new daily issues contain at most one research-only story. The weekly selector uses up to five published stories, with a normal one-paper limit (two in a thin week) and no fabricated filler. Deterministic headline/summary/significance checks run before the editorial model review. Full source articles are not fetched unless permission and review are added later.
+- **Collection** (`ingest.py`, `sources.py`): RSS/Atom feeds fetched in parallel, URLs canonicalised, Techmeme items resolved to the original article, HN points attached. A broken feed is logged and skipped.
+- **Clustering** (`clustering.py`): Gemini embeddings (384-d) with cosine ≥ 0.84 plus a shared-name guard; word-overlap fallback without embeddings.
+- **Scoring** (`scoring.py`): transparent weights; routine items (Scout) are penalised. The score shortlists; the Editor-in-chief decides.
+- **Continuity**: each event is matched against the last 30 days of stories (`match_stories`); matches share an `event_id`, which powers timelines and "Update" tags, and the Reporter is told what was covered before.
+- **Web**: Next.js server components query Supabase with the service key (server only). Pages revalidate every 5–60 minutes. Signed reader links (`?r=` HMAC token) personalise "For your work" with no login. Render is no longer used.
+- **Quotas**: each agent has an ordered model list; calls are paced under the per-minute token limit; a spent daily quota stops the run rather than paying.

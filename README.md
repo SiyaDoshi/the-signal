@@ -1,33 +1,23 @@
 # The Signal.
 
-A clean technology-industry briefing. One editorial story per event, original sources, daily and weekly editions, and optional newsletter preferences. The five-agent editorial system runs in a scheduled cloud job; the website and email delivery share the same compact story archive.
+The tech news that matters, explained. A calm daily and weekly newsletter for people who work in technology: what happened, why it matters, who it affects, with every claim cited and a five-minute audio version.
 
-## Status
-**Live V1 reader website**, built for a personal, free-tier prototype. Daily and weekly editions are published from approved stories; scheduled website updates are enabled. Public email signup and actual subscriber delivery are deliberately closed until sender-domain verification and consent/abuse review. A simulated Resend delivery has passed. The initial weekly archive is limited to launch stories.
+- Website: https://the-signal-teal.vercel.app — today's edition, weekly edition, archive, story pages, signup
+- How each edition was made: `/edition/<id>/how` lists every event considered, what was picked or dropped, and why
+- Newsletter as emailed: `/newsletter?kind=daily`
 
-- [Live website](https://the-signal-teal.vercel.app/)
-- [Weekly edition](https://the-signal-teal.vercel.app/?edition=weekly)
-- [Email newsletter preview](https://the-signal-teal.vercel.app/newsletter?kind=weekly)
-- [Backend API health](https://the-signal-n4b6.onrender.com/health)
-- [Workflow runs](https://github.com/SiyaDoshi/the-signal/actions)
+## How it works
+1. **Collect** (code): ~50 sources (tech press, company announcements, engineering blogs, security, regional press) plus Techmeme and the Hacker News front page. Every 4 hours a light job records when items first appear, to measure momentum.
+2. **Cluster and score** (code): articles about the same event are grouped (embeddings + name overlap). Each event gets a transparent score: independent outlets, Techmeme listing, HN points, momentum, first-party confirmation.
+3. **Five agents** (LangGraph): Scout tags and filters routine items → Editor-in-chief picks essentials, "For your work" and "Also noticed" → Reporter reads the full articles (in memory only) and writes each story → Fact-checker on a different model checks every claim (one rewrite, then hold) → Producer writes the audio script.
+4. **Publish**: stories and editions go to Supabase; the website reads them directly; Kokoro (open-source voice) narrates the edition in GitHub Actions.
+5. **Evaluate**: each daily run also asks a single model to do the whole job on the same events and has an independent model judge both. Results are on the edition's "how it was made" page.
 
-Free hosted services may sleep or have quota limits. No paid fallback, commercial-use claim or guaranteed uptime.
+## Stack
+GitHub Actions (pipeline, audio) · Python + LangGraph · Groq (agents) · Gemini (embeddings) · Kokoro TTS · Supabase (Postgres, pgvector, storage) · Next.js on Vercel · Resend (email, off until launch). All free tiers.
 
-## Start locally (optional)
-- Python 3.12+: `cd backend && pip install -r requirements.txt && python -m pytest -q`
-- API preview: `cd backend && uvicorn signal_news.api:app --reload`
-- Web preview: `cd frontend && npm install && npm run dev`
-- Pipeline preview: `cd backend && python -m signal_news.pipeline`
+## Run locally
+- Backend: `cd backend && pip install -r requirements.txt && pytest -q`; dry run without writing: `python -m signal_news.pipeline daily --dry-run` (needs GROQ_API_KEY)
+- Web: `cd frontend && npm install && npm run dev` (shows a labelled design preview without Supabase variables)
 
-Production runs through GitHub Actions (batch), Render (FastAPI), Vercel (Next.js), Supabase (PostgreSQL + pgvector), Groq (generation), Gemini (embeddings) and Resend (email). The user's laptop never needs to stay awake.
-
-## Project map
-- `backend/signal_news/agents/`: five specialized AI roles
-- `backend/signal_news/workflow.py`: LangGraph shared state and bounded repair loop
-- `backend/signal_news/pipeline.py`: collection, curation, daily/weekly publication
-- `backend/signal_news/store.py`: Supabase, RAG and storage
-- `frontend/app/`: responsive editorial site and subscription flows
-- `supabase/migrations/`: reproducible SQL schema
-- `.github/workflows/`: CI and scheduled pipeline
-
-Read [Architecture](docs/ARCHITECTURE.md), [Decisions](docs/DECISIONS.md), [Agents](docs/AGENTS.md), [Database](docs/DATABASE.md), [Deployment](docs/DEPLOYMENT.md), [Roadmap](docs/ROADMAP.md) and [Editorial safeguards](docs/EDITORIAL.md), [Testing](docs/TESTING.md), [Evaluation](docs/EVALUATION.md) and [Privacy and launch gates](docs/PRIVACY.md).
+See [docs/](docs/) for architecture, agents, database, deployment, evaluation and decisions.

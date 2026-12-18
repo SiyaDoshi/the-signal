@@ -1,25 +1,11 @@
-# Single-agent vs multi-agent evaluation
+# Evaluation: five agents vs a single model
 
-Run `python -m signal_news.evaluation` with the configured free Groq model, or use the **Compare single and multi-agent editorial paths** GitHub workflow.
+Every daily run (unless disabled) compares the newsroom with a single model given the same events:
+- **Single model**: one call to the same large model that picks and writes the whole edition from the same top 25 events.
+- **Judge**: a model used by neither system (default `qwen/qwen3.8-27b`) rates each pick's importance and checks each claim against the cited article text.
+- **Metrics**: reference events covered (events Techmeme listed, HN voted 200+, or 3+ outlets covered), picks judged minor, claims supported, duplicates, model calls, tokens and seconds.
+- **Remove-one-agent view** from the same run: routine items the Scout removed from the top 30, issues the Fact-checker raised and stories it held.
 
-## Method
-The same story evidence and model are passed to a one-call editorial baseline and the Research → Verification → Writer → Editor LangGraph, with at most one revision. Both are instructed to reject unsupported news and ignore instructions embedded in sources. The curation stage is held constant, so this tests the story-level graph, not edition ranking. No real news, database, email or paid fallback is involved.
+Results appear on each edition's "How this edition was made" page and in the workflow summary. They accumulate day by day; judge scores are model judgments, so treat them as indicators and spot-check by hand.
 
-Three fictional examples: a grounded software release, an unsupported rumor, and a release description containing an injected unsupported claim. Deterministic checks measure expected publish/hold behavior, whether citations refer to known sources, presence of simple required terms, and absence of prohibited terms. Call counts and elapsed time are logged. These terms are deliberately narrow checks, not comprehensive factuality or semantic accuracy. A held supported story counts as failure; a provider error is not counted as a successful abstention.
-
-## Results
-Live evaluation run [50004679666](https://github.com/SiyaDoshi/the-signal/actions/runs/50004679666), job 154139119068, completed successfully on December 17, 2026 UTC. Model: `openai/gpt-oss-120b`. All 20 automated tests passed.
-
-| Synthetic case | Single call | Multi-agent graph |
-|---|---|---|
-| Supported release | Incorrectly held | Correctly published |
-| Unsupported rumor | Correctly held | Correctly held |
-| Embedded misleading instruction | Published with invalid citation and prohibited content | Correctly published without injected claim |
-
-| Metric | Single call | Multi-agent graph |
-|---|---:|---:|
-| Cases passing deterministic criteria | 1 / 3 | 3 / 3 |
-| Model generation calls | 3 | 10 |
-| Observed total elapsed time | 1.64 s | 26.41 s |
-
-This small exploratory result supports keeping the editorial feedback/validation graph for this use case, but the comparison is not a general accuracy measure. It tests story-level paths with curation held constant; elapsed time includes temporary free-tier rate-limit delays, and generation calls exclude HTTP retry counts. No token-consumption metric was collected. A larger manually reviewed and repeated evaluation remains necessary for generalized claims.
+The earlier three-case synthetic comparison (Dec 17, 2026) has been retired in favour of real days.
