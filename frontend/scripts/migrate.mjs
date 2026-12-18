@@ -23,7 +23,11 @@ export function parse(raw) {
   try {
     password = decodeURIComponent(password);
   } catch {}
-  return { user: decodeURIComponent(m[1]), password, host: m[3], port: Number(m[4] || 5432), database: m[5] || "postgres" };
+  let user = decodeURIComponent(m[1]);
+  // The shared pooler needs "postgres.<project-ref>"; a direct-connection user name fails there.
+  const ref = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  if (m[3].includes("pooler.supabase.com") && !user.includes(".") && ref) user = `${user}.${ref}`;
+  return { user, password, host: m[3], port: Number(m[4] || 5432), database: m[5] || "postgres" };
 }
 
 async function main() {
