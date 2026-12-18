@@ -52,7 +52,7 @@ type Sidecar = Partial<Edition> & { stories?: Record<string, Story> };
 async function sidecar(id: string): Promise<Sidecar | null> {
   try {
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/public-assets/editions/${id}.json`, {
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
     });
     return res.ok ? ((await res.json()) as Sidecar) : null;
   } catch {
