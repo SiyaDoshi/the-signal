@@ -72,7 +72,9 @@ def send_test(kind: str):
     s = Settings()
     to = env("RESEND_TEST_TO")
     if not (to and s.resend_key):
-        raise SystemExit("Set the RESEND_TEST_TO and RESEND_API_KEY secrets")
+        missing = [n for n, v in (("RESEND_TEST_TO", to), ("RESEND_API_KEY", s.resend_key)) if not v]
+        print("Not sent. Missing GitHub secrets:", ", ".join(missing))
+        return
     if not s.sender:  # without a verified domain Resend only sends to the account owner
         s = replace(s, sender="The Signal <onboarding@resend.dev>")
     store = Store(s)
